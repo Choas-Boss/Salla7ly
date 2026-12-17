@@ -32,13 +32,13 @@ ASP.NET Core Web API  (Controllers → MediatR Commands/Queries)
         ▼
 Application  →  Domain
         ▼
-Infrastructure (EF Core)  →  MySQL
+Infrastructure (EF Core)  →  SQL Server
 ```
 
 | Part | Tech |
 |---|---|
-| Backend | ASP.NET Core Web API, Clean Architecture, EF Core (Pomelo MySQL provider), FluentValidation, JWT, Swagger |
-| Database | MySQL 8 |
+| Backend | ASP.NET Core Web API, Clean Architecture, EF Core, FluentValidation, JWT, Swagger |
+| Database | SQL Server |
 | Desktop GUI | Java Swing, `java.net.http.HttpClient`, JSON (Gson / Jackson) |
 
 The GUI talks to the backend **only** through the REST API. **Swagger** is the source of truth for the contract.
@@ -100,7 +100,7 @@ Full details are in Swagger (`/swagger`) when the API is running.
 
 ### Prerequisites
 - .NET SDK 8+
-- MySQL 8+ (local install or Docker)
+- SQL Server (LocalDB, Express, or Docker)
 - JDK 17+ and Maven 3.8+
 
 ### 1. Run the backend
@@ -111,7 +111,7 @@ cd Salla7ly/backend
 
 # set your connection string (stored locally, not committed)
 cd src/FixItForMe.Api
-dotnet user-secrets set "ConnectionStrings:Default" "Server=localhost;Port=3306;Database=salla7ly;User=root;Password=YOUR_PASSWORD;"
+dotnet user-secrets set "ConnectionStrings:Default" "Server=(localdb)\\MSSQLLocalDB;Database=Salla7ly;Trusted_Connection=True;"
 
 # create the database
 dotnet ef database update --project ../FixItForMe.Infrastructure --startup-project .
