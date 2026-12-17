@@ -15,3 +15,17 @@ buildNumber.properties
 .project
 # JDT-specific (Eclipse Java Development Tools)
 .classpath
+
+# Visual Studio / .NET
+.vs/
+bin/
+obj/
+*.user
+*.suo
+*.metadata.v10.bin
+*.projects.v10.bin
+*.strings.v10.bin
+
+# IntelliJ IDEA
+.idea/
+*.iml
