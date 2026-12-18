@@ -1,3 +1,4 @@
+using FixItForMe.Business.Services.Emergency;
 using FixItForMe.Contracts.Emergency;
 using Microsoft.AspNetCore.Mvc;
 
@@ -5,7 +6,7 @@ namespace FixItForMe.Api.Controllers;
 
 [ApiController]
 [Route("api/emergency")]
-public class EmergencyController : ControllerBase
+public class EmergencyController(IEmergencyService emergencyService) : ControllerBase
 {
     [HttpPost]
     [ProducesResponseType<EmergencyRequestDto>(201)]
@@ -20,6 +21,9 @@ public class EmergencyController : ControllerBase
 
     [HttpGet("services")]
     [ProducesResponseType<IReadOnlyList<EmergencyServiceDto>>(200)]
-    public IActionResult GetServices()
-    => StatusCode(501);
+    public async Task<IActionResult> GetServices()
+    {
+        var services = await emergencyService.GetEmergencyServicesAsync();
+        return Ok(services);
+    }
 }
