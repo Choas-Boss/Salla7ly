@@ -17,4 +17,9 @@ public class EmergencyController : ControllerBase
     [ProducesResponseType(404)]
     public IActionResult GetById(int id)
         => StatusCode(501);
+
+    [HttpGet("services")]
+    [ProducesResponseType<IReadOnlyList<EmergencyServiceDto>>(200)]
+    public IActionResult GetServices()
+    => StatusCode(501);
 }

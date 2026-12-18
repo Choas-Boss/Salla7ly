@@ -18,3 +18,11 @@ public record EmergencyRequestDto(
     RequestStatus Status,
     DateTime CreatedAt
 );
+
+public record EmergencyServiceDto(
+    int Id,
+    int CategoryId,
+    string Name,
+    decimal EmergencyFee,
+    int EstimatedArrivalMinutes
+);
