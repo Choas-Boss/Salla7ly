@@ -1,4 +1,3 @@
-using FixItForMe.Business.Services.Catalog;
 using FixItForMe.Contracts.Catalog;
 using Microsoft.AspNetCore.Mvc;
 
@@ -16,10 +15,10 @@ public class CatalogController(ICatalogService catalogService) : ControllerBase
         return Ok(categories);
     }
 
-    [HttpGet("categories/{categoryId:int}/services")]
+    [HttpGet("categories/{categoryId:long}/services")]
     [ProducesResponseType<IReadOnlyList<ServiceDto>>(200)]
     [ProducesResponseType(404)]
-    public async Task<IActionResult> GetServices(int categoryId)
+    public async Task<IActionResult> GetServices(long categoryId)
     {
         var services = await catalogService.GetServicesByCategoryAsync(categoryId);
         return Ok(services);

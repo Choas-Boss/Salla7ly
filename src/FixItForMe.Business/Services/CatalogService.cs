@@ -1,9 +1,7 @@
 using FixItForMe.Business.Exceptions;
 using FixItForMe.Contracts.Catalog;
-using FixItForMe.DataAccess;
+using FixItForMe.DataAccess.Context;
 using Microsoft.EntityFrameworkCore;
-
-namespace FixItForMe.Business.Services.Catalog;
 
 public class CatalogService(AppDbContext context) : ICatalogService
 {
@@ -11,17 +9,20 @@ public class CatalogService(AppDbContext context) : ICatalogService
     {
         return await context.Categories
             .AsNoTracking()
+            .Where(c => c.IsActive)
             .Select(c => new CategoryDto(
                 c.Id,
-                c.Name,
-                c.IconUrl
+                c.Slug,
+                c.NameEn,
+                c.NameAr,
+                c.RequiresLicense
             ))
             .ToListAsync();
     }
 
-    public async Task<IReadOnlyList<ServiceDto>> GetServicesByCategoryAsync(int categoryId)
+    public async Task<IReadOnlyList<ServiceDto>> GetServicesByCategoryAsync(long categoryId)
     {
-        if (!await context.Categories.AnyAsync(c => c.Id == categoryId))
+        if (!await context.Categories.AnyAsync(c => c.Id == categoryId && c.IsActive))
             throw new NotFoundException("Category not found.");
 
         return await context.Services

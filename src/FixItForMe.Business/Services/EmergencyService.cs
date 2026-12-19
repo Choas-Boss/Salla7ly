@@ -1,8 +1,6 @@
 using FixItForMe.Contracts.Emergency;
-using FixItForMe.DataAccess;
+using FixItForMe.DataAccess.Context;
 using Microsoft.EntityFrameworkCore;
-
-namespace FixItForMe.Business.Services.Emergency;
 
 public class EmergencyService(AppDbContext context) : IEmergencyService
 {

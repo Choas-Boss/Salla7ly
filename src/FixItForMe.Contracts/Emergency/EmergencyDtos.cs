@@ -3,7 +3,7 @@ using FixItForMe.Contracts.Common;
 namespace FixItForMe.Contracts.Emergency;
 
 public record CreateEmergencyRequest(
-    int CategoryId,
+    long CategoryId,
     string Description,
     double Latitude,
     double Longitude,
@@ -12,7 +12,7 @@ public record CreateEmergencyRequest(
 
 public record EmergencyRequestDto(
     int Id,
-    int CategoryId,
+    long CategoryId,
     string Description,
     string Address,
     RequestStatus Status,
@@ -21,7 +21,7 @@ public record EmergencyRequestDto(
 
 public record EmergencyServiceDto(
     int Id,
-    int CategoryId,
+    long CategoryId,
     string Name,
     decimal EmergencyFee,
     int EstimatedArrivalMinutes

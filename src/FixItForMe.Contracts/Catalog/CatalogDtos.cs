@@ -1,14 +1,16 @@
 namespace FixItForMe.Contracts.Catalog;
 
 public record CategoryDto(
-    int Id,
-    string Name,
-    string? IconUrl
+    long Id,
+    string Slug,
+    string NameEn,
+    string NameAr,
+    bool RequiresLicense
 );
 
 public record ServiceDto(
     int Id,
-    int CategoryId,
+    long CategoryId,
     string Name,
     string? Description,
     decimal? StartingPrice

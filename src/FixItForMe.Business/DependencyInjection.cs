@@ -23,6 +23,8 @@ public static class DependencyInjection
         s.AddScoped<ITechnicianService, TechnicianService>();
         s.AddScoped<IVerificationService, VerificationService>();
         s.AddScoped<IAdminService, AdminService>();
+        s.AddScoped<ICatalogService, CatalogService>();
+        s.AddScoped<IEmergencyService, EmergencyService>();
 
         s.AddSingleton<IFileStorageService, FileStorageService>();
         s.AddSingleton<ISmsSender, SmsSender>();
