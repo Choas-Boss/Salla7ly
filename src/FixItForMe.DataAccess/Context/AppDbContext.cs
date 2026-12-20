@@ -10,6 +10,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<PhoneVerification> PhoneVerifications => Set<PhoneVerification>();
     public DbSet<City> Cities => Set<City>();
     public DbSet<Category> Categories => Set<Category>();
+    public DbSet<Service> Services => Set<Service>();
     public DbSet<TechnicianProfile> TechnicianProfiles => Set<TechnicianProfile>();
     public DbSet<TechnicianCategory> TechnicianCategories => Set<TechnicianCategory>();
     public DbSet<TechnicianCity> TechnicianCities => Set<TechnicianCity>();
