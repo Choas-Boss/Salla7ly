@@ -1,4 +1,5 @@
-﻿using FixItForMe.Contracts.Common;
+﻿using System.Security.Claims;
+using FixItForMe.Business.Exceptions;
 using FixItForMe.Contracts.Jobs;
 using Microsoft.AspNetCore.Mvc;
 
@@ -6,30 +7,38 @@ namespace FixItForMe.Api.Controllers;
 
 [ApiController]
 [Route("api/jobs")]
-public class JobsController : ControllerBase
+public class JobsController(IJobService jobService) : ControllerBase
 {
     // Track a request (client or the assigned technician)
     [HttpGet("{requestId:long}")]
-    public ActionResult<JobDto> Get(long requestId) =>
-        Ok(new JobDto(
-            requestId, "Kitchen water leak", RequestStatus.InProgress,
-            7, "Ahmed Mohamed", 350m,
-            new List<JobStatusHistoryItemDto>
-            {
-                new(RequestStatus.Pending, RequestStatus.Accepted, DateTimeOffset.UtcNow.AddHours(-5)),
-                new(RequestStatus.Accepted, RequestStatus.InProgress, DateTimeOffset.UtcNow.AddHours(-1))
-            }));
+    public async Task<ActionResult<JobDto>> Get(long requestId) =>
+        Ok(await jobService.GetAsync(requestId, CurrentUserId()));
 
     // Technician starts the job (Accepted -> InProgress)
     [HttpPost("{requestId:long}/start")]
-    public ActionResult<JobDto> Start(long requestId) => Get(requestId);
+    public async Task<ActionResult<JobDto>> Start(long requestId) =>
+        Ok(await jobService.StartAsync(requestId, CurrentUserId()));
 
     // Technician completes the job (InProgress -> Completed)
     [HttpPost("{requestId:long}/complete")]
-    public ActionResult<JobDto> Complete(long requestId) => Get(requestId);
+    public async Task<ActionResult<JobDto>> Complete(long requestId) =>
+        Ok(await jobService.CompleteAsync(requestId, CurrentUserId()));
 
-    // Cost summary
+    // Cost summary (still a stub, implemented with JobPartService)
     [HttpGet("{requestId:long}/cost-summary")]
     public ActionResult<JobCostSummaryDto> CostSummary(long requestId) =>
         Ok(new JobCostSummaryDto(requestId, 350m, 120m, 60m, 470m));
+
+    // TEMPORARY: replace with Hesham's CurrentUser once auth is merged,
+    // and remove the X-User-Id header fallback.
+    private long CurrentUserId()
+    {
+        var claim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (long.TryParse(claim, out var id)) return id;
+
+        if (Request.Headers.TryGetValue("X-User-Id", out var header) && long.TryParse(header, out id))
+            return id;
+
+        throw new BusinessRuleException("User id is missing.");
+    }
 }

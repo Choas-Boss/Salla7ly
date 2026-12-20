@@ -1,11 +1,24 @@
-@FixItForMe.Api_HostAddress = http://localhost:5159
+@host = http://localhost:5260
+@requestId = 2
+@technicianId = 5
+@clientId = 4
 
-GET {{FixItForMe.Api_HostAddress}}/openapi/v1.json
-Accept: application/json
+### 1) Start the job (expected: InProgress)
+POST {{host}}/api/jobs/{{requestId}}/start
+X-User-Id: {{technicianId}}
 
-###
+### 2) Start again (expected: rejected)
+POST {{host}}/api/jobs/{{requestId}}/start
+X-User-Id: {{technicianId}}
 
-GET {{FixItForMe.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+### 3) Complete the job (expected: Completed)
+POST {{host}}/api/jobs/{{requestId}}/complete
+X-User-Id: {{technicianId}}
 
-###
+### 4) Get the job with its history
+GET {{host}}/api/jobs/{{requestId}}
+X-User-Id: {{technicianId}}
+
+### 5) Client tries to start (expected: 404)
+POST {{host}}/api/jobs/{{requestId}}/start
+X-User-Id: {{clientId}}
