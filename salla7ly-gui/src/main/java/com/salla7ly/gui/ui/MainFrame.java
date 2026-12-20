@@ -19,6 +19,7 @@ public class MainFrame extends JFrame {
         container.add(new LoginPanel(this, api), "login");
         container.add(new RegisterPanel(this, api), "register");
         container.add(new ClientDashboard(this, api), "dashboard");
+        container.add(new OfferComparisonPanel(this, api), "offers");
 
         add(container);
         showScreen("login");

@@ -52,4 +52,27 @@ public class OffersController : ControllerBase
             return BadRequest(new { error = ex.Message });
         }
     }
+
+    [HttpGet("requests/{requestId}/offers")]
+    public async Task<IActionResult> GetAll(long requestId, string sortBy = "price")
+    {
+        var offers = await _offerService.GetOffersForRequestAsync(requestId, sortBy);
+        return Ok(offers);
+    }
+
+    [HttpPost("offers/{id}/accept")]
+    public async Task<IActionResult> Accept(long id)
+    {
+        long clientId = 1; 
+
+        try
+        {
+            await _offerService.AcceptOfferAsync(id, clientId);
+            return NoContent();
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
 }
