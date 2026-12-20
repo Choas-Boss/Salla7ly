@@ -14,6 +14,7 @@ public static class DependencyInjection
         s.AddDbContext<AppDbContext>(o => o.UseSqlServer(cfg.GetConnectionString("Default")));
         s.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
         s.AddScoped<IUnitOfWork, UnitOfWork>();
+        s.AddScoped<IRepairRequestRepository, RepairRequestRepository>();
         return s;
     }
 }
