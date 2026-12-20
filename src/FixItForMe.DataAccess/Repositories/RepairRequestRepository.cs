@@ -18,14 +18,54 @@ public class RepairRequestRepository : IRepairRequestRepository
         await _db.RepairRequests.AddAsync(request, ct);
     }
 
-    public Task<RepairRequest?> GetByIdWithDetailsAsync(
-        long id,
+    public async Task<(IReadOnlyList<RepairRequest> Items, int Total)> GetMineAsync(
+        long clientId,
+        int page,
+        int pageSize,
         CancellationToken ct = default)
+    {
+        var query = _db.RepairRequests
+            .Where(r => r.ClientId == clientId)
+            .AsNoTracking();
+
+        var total = await query.CountAsync(ct);
+
+        var items = await query
+            .Include(r => r.City)
+            .Include(r => r.Category)
+            .OrderByDescending(r => r.CreatedAt)
+            .ThenByDescending(r => r.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return (items, total);
+    }
+
+    public Task<RepairRequest?> GetDetailsAsync(
+    long id,
+    long clientId,
+    CancellationToken ct = default)
     {
         return _db.RepairRequests
             .Include(r => r.Address)
+            .Include(r => r.StatusHistory)
             .AsNoTracking()
-            .FirstOrDefaultAsync(r => r.Id == id, ct);
+            .FirstOrDefaultAsync(
+                r => r.Id == id && r.ClientId == clientId,
+                ct);
+    }
+
+    public Task<RepairRequest?> GetForUpdateAsync(
+    long id,
+    long clientId,
+    CancellationToken ct = default)
+    {
+        return _db.RepairRequests
+            .Include(r => r.StatusHistory)
+            .FirstOrDefaultAsync(
+                r => r.Id == id && r.ClientId == clientId,
+                ct);
     }
 
     public Task<bool> CityExistsAsync(long cityId, CancellationToken ct = default)

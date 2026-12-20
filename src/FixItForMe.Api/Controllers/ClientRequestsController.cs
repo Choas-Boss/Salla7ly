@@ -2,7 +2,6 @@ using Contracts.Requests;
 using FluentValidation;
 using FixItForMe.Business.Interfaces;
 using FixItForMe.Contracts.Common;
-using LegacyClientRequestDto = FixItForMe.Contracts.Requests.ClientRequestDto;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -38,20 +37,50 @@ public class ClientRequestsController(
     }
 
     [HttpGet]
-    [ProducesResponseType<PagedResult<LegacyClientRequestDto>>(200)]
-    public IActionResult GetMine(
-    [FromQuery] int page = 1,
-    [FromQuery] int pageSize = 20)
-    => StatusCode(501);
+    [ProducesResponseType<PagedResult<RepairRequestSummaryDto>>(200)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    public async Task<ActionResult<PagedResult<RepairRequestSummaryDto>>> GetMine(
+    [FromQuery] PaginationQuery query,
+    CancellationToken ct)
+    {
+        var result = await service.GetMineAsync(
+            query.Page,
+            query.PageSize,
+            ct);
+
+        return Ok(result);
+    }
 
     [HttpGet("{id:long}")]
-    [ProducesResponseType<LegacyClientRequestDto>(200)]
+    [ProducesResponseType<RepairRequestDetailsDto>(200)]
     [ProducesResponseType(404)]
-    public IActionResult GetById(long id)
-        => StatusCode(501);
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    public async Task<ActionResult<RepairRequestDetailsDto>> GetById(
+        long id,
+        CancellationToken ct)
+    {
+        var result = await service.GetDetailsAsync(id, ct);
 
-    [HttpPost("{id:int}/cancel")]
+        return Ok(result);
+    }
+
+    [HttpPost("{id:long}/cancel")]
     [ProducesResponseType(204)]
-    public IActionResult Cancel(int id)
-        => StatusCode(501);
+    [ProducesResponseType(400)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
+    [ProducesResponseType(409)]
+    [ProducesResponseType(422)]
+    public async Task<IActionResult> Cancel(
+    long id,
+    [FromBody] CancelRequestDto dto,
+    CancellationToken ct)
+    {
+        await service.CancelAsync(id, dto, ct);
+
+        return NoContent();
+    }
 }

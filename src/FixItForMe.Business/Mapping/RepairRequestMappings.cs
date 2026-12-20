@@ -55,7 +55,39 @@ public static class RepairRequestMappings
                 Notes = request.Address.Notes,
                 Latitude = request.Address.Latitude,
                 Longitude = request.Address.Longitude
-            }
+            },
+
+             StatusHistory = request.StatusHistory
+            .OrderBy(h => h.ChangedAt)
+            .Select(h => new StatusHistoryDto
+            {
+                FromStatus = h.FromStatus?.ToString(),
+                ToStatus = h.ToStatus.ToString(),
+                Reason = h.Reason,
+                ChangedAt = h.ChangedAt
+            })
+            .ToList(),
+        };
+    }
+
+    public static RepairRequestSummaryDto ToSummaryDto(this RepairRequest request)
+    {
+        return new RepairRequestSummaryDto
+        {
+            Id = request.Id,
+            Status = request.Status.ToString(),
+
+            CityId = request.CityId,
+            CityNameEn = request.City.NameEn,
+            CityNameAr = request.City.NameAr,
+
+            CategoryId = request.CategoryId,
+            CategoryNameEn = request.Category.NameEn,
+            CategoryNameAr = request.Category.NameAr,
+
+            Description = request.Description,
+            IsEmergency = request.IsEmergency,
+            CreatedAt = request.CreatedAt
         };
     }
 }

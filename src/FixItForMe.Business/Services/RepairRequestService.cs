@@ -4,6 +4,9 @@ using FixItForMe.Business.Interfaces;
 using FixItForMe.Business.Mapping;
 using FixItForMe.Contracts.Enums;
 using FixItForMe.DataAccess.Repositories;
+using FixItForMe.Contracts.Common;
+using FixItForMe.DataAccess.Entities;
+using Microsoft.EntityFrameworkCore;
 
 namespace FixItForMe.Business.Services;
 
@@ -51,5 +54,99 @@ public class RepairRequestService : IRepairRequestService
         await _unitOfWork.SaveChangesAsync(ct);
 
         return entity.ToDetailsDto();
+    }
+
+    public async Task<PagedResult<RepairRequestSummaryDto>> GetMineAsync(
+    int page,
+    int pageSize,
+    CancellationToken ct = default)
+    {
+        if (_currentUser.Role != UserRole.Client)
+            throw new ForbiddenException("Only clients can view their repair requests.");
+
+        var (items, total) = await _repo.GetMineAsync(
+            _currentUser.RequiredUserId,
+            page,
+            pageSize,
+            ct);
+
+        var result = items
+            .Select(request => request.ToSummaryDto())
+            .ToList();
+
+        return new PagedResult<RepairRequestSummaryDto>(
+            result,
+            total,
+            page,
+            pageSize);
+    }
+
+    public async Task<RepairRequestDetailsDto> GetDetailsAsync(
+        long id,
+        CancellationToken ct = default)
+    {
+        if (_currentUser.Role != UserRole.Client)
+            throw new ForbiddenException("Only clients can view their repair requests.");
+
+        var request = await _repo.GetDetailsAsync(
+            id,
+            _currentUser.RequiredUserId,
+            ct);
+
+        if (request is null)
+            throw new NotFoundException("Repair request not found.");
+
+        return request.ToDetailsDto();
+    }
+
+    public async Task CancelAsync(
+    long id,
+    CancelRequestDto dto,
+    CancellationToken ct = default)
+    {
+        if (_currentUser.Role != UserRole.Client)
+            throw new ForbiddenException("Only clients can cancel repair requests.");
+
+        var request = await _repo.GetForUpdateAsync(
+            id,
+            _currentUser.RequiredUserId,
+            ct);
+
+        if (request is null)
+            throw new NotFoundException("Repair request not found.");
+
+        if (request.Status != FixItForMe.DataAccess.Entities.RequestStatus.Open)
+            throw new BusinessRuleException(
+                "Only open repair requests can be cancelled.");
+
+        var reason = dto.Reason?.Trim();
+
+        if (reason?.Length > 500)
+            throw new AppValidationException(
+                "Cancellation reason cannot exceed 500 characters.");
+
+        var now = DateTime.UtcNow;
+
+        request.StatusHistory.Add(new RequestStatusHistory
+        {
+            FromStatus = request.Status,
+            ToStatus = FixItForMe.DataAccess.Entities.RequestStatus.Cancelled,
+            ChangedByUserId = _currentUser.RequiredUserId,
+            Reason = reason,
+            ChangedAt = now
+        });
+
+        request.Status = FixItForMe.DataAccess.Entities.RequestStatus.Cancelled;
+        request.UpdatedAt = now;
+
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConflictException(
+                "The repair request was modified by another user. Please refresh and try again.");
+        }
     }
 }
