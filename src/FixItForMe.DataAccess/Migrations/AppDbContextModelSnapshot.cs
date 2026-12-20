@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219075209_InitialCreate";
+    public override string LastMigrationId => "20261220073145_AddRepairRequests";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -91,6 +91,24 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Cities");
+            });
+
+        modelBuilder.Entity("FixItForMe.DataAccess.Entities.HazardType", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.HasKey("Id");
+
+                b.ToTable("HazardTypes");
             });
 
         modelBuilder.Entity("FixItForMe.DataAccess.Entities.PhoneVerification", b =>
@@ -174,6 +192,146 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("UserId");
 
                 b.ToTable("RefreshTokens");
+            });
+
+        modelBuilder.Entity("FixItForMe.DataAccess.Entities.RepairRequest", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("CategoryId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("CityId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("ClientId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("nvarchar(2000)");
+
+                b.Property<long?>("HazardTypeId")
+                    .HasColumnType("bigint");
+
+                b.Property<bool>("IsEmergency")
+                    .HasColumnType("bit");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("nvarchar(30)");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("datetime2");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CategoryId");
+
+                b.HasIndex("CityId");
+
+                b.HasIndex("ClientId");
+
+                b.HasIndex("HazardTypeId");
+
+                b.HasIndex("Status", "CityId", "CategoryId");
+
+                b.ToTable("RepairRequests");
+            });
+
+        modelBuilder.Entity("FixItForMe.DataAccess.Entities.RequestAddress", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("Building")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("Floor")
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<double?>("Latitude")
+                    .HasColumnType("float");
+
+                b.Property<double?>("Longitude")
+                    .HasColumnType("float");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<long>("RepairRequestId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Street")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("RepairRequestId")
+                    .IsUnique();
+
+                b.ToTable("RequestAddresses");
+            });
+
+        modelBuilder.Entity("FixItForMe.DataAccess.Entities.RequestStatusHistory", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime>("ChangedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<long?>("ChangedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("FromStatus")
+                    .HasMaxLength(30)
+                    .HasColumnType("nvarchar(30)");
+
+                b.Property<string>("Reason")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<long>("RepairRequestId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("ToStatus")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("nvarchar(30)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("RepairRequestId");
+
+                b.ToTable("RequestStatusHistories");
             });
 
         modelBuilder.Entity("FixItForMe.DataAccess.Entities.Service", b =>
@@ -427,6 +585,62 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("User");
             });
 
+        modelBuilder.Entity("FixItForMe.DataAccess.Entities.RepairRequest", b =>
+            {
+                b.HasOne("FixItForMe.DataAccess.Entities.Category", "Category")
+                    .WithMany()
+                    .HasForeignKey("CategoryId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("FixItForMe.DataAccess.Entities.City", "City")
+                    .WithMany()
+                    .HasForeignKey("CityId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("FixItForMe.DataAccess.Entities.User", "Client")
+                    .WithMany()
+                    .HasForeignKey("ClientId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("FixItForMe.DataAccess.Entities.HazardType", "HazardType")
+                    .WithMany()
+                    .HasForeignKey("HazardTypeId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.Navigation("Category");
+
+                b.Navigation("City");
+
+                b.Navigation("Client");
+
+                b.Navigation("HazardType");
+            });
+
+        modelBuilder.Entity("FixItForMe.DataAccess.Entities.RequestAddress", b =>
+            {
+                b.HasOne("FixItForMe.DataAccess.Entities.RepairRequest", "RepairRequest")
+                    .WithOne("Address")
+                    .HasForeignKey("FixItForMe.DataAccess.Entities.RequestAddress", "RepairRequestId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("RepairRequest");
+            });
+
+        modelBuilder.Entity("FixItForMe.DataAccess.Entities.RequestStatusHistory", b =>
+            {
+                b.HasOne("FixItForMe.DataAccess.Entities.RepairRequest", "RepairRequest")
+                    .WithMany("StatusHistory")
+                    .HasForeignKey("RepairRequestId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("RepairRequest");
+            });
+
         modelBuilder.Entity("FixItForMe.DataAccess.Entities.Service", b =>
             {
                 b.HasOne("FixItForMe.DataAccess.Entities.Category", "Category")
@@ -505,6 +719,14 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Technician");
+            });
+
+        modelBuilder.Entity("FixItForMe.DataAccess.Entities.RepairRequest", b =>
+            {
+                b.Navigation("Address")
+                    .IsRequired();
+
+                b.Navigation("StatusHistory");
             });
 
         modelBuilder.Entity("FixItForMe.DataAccess.Entities.TechnicianProfile", b =>

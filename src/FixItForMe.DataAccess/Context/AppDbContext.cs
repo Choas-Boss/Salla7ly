@@ -1,5 +1,5 @@
 namespace FixItForMe.DataAccess.Context;
-
+using FixItForMe.DataAccess.Entities;
 using FixItForMe.DataAccess.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,6 +15,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<TechnicianCategory> TechnicianCategories => Set<TechnicianCategory>();
     public DbSet<TechnicianCity> TechnicianCities => Set<TechnicianCity>();
     public DbSet<VerificationDocument> VerificationDocuments => Set<VerificationDocument>();
+    public DbSet<RepairRequest> RepairRequests => Set<RepairRequest>();
+    public DbSet<RequestAddress> RequestAddresses => Set<RequestAddress>();
+    public DbSet<RequestStatusHistory> RequestStatusHistories => Set<RequestStatusHistory>();
+    public DbSet<HazardType> HazardTypes => Set<HazardType>();
 
     protected override void OnModelCreating(ModelBuilder mb) =>
         mb.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
