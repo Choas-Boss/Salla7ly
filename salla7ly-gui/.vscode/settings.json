@@ -1,0 +1,13 @@
+{
+  "java.project.sourcePaths": ["src/main/java"],
+  "java.project.outputPath": "bin",
+  "files.exclude": { "out": true },
+  "java.jdt.ls.java.home": "C:\\Program Files\\Java\\jdk-25.0.2",
+  "java.configuration.runtimes": [
+    {
+      "name": "JavaSE-21",
+      "path": "C:\\Program Files\\Java\\jdk-25.0.2",
+      "default": true
+    }
+  ]
+}
