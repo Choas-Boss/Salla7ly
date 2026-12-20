@@ -15,6 +15,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<TechnicianCategory> TechnicianCategories => Set<TechnicianCategory>();
     public DbSet<TechnicianCity> TechnicianCities => Set<TechnicianCity>();
     public DbSet<VerificationDocument> VerificationDocuments => Set<VerificationDocument>();
+    public DbSet<RepairRequest> RepairRequests => Set<RepairRequest>();
+    public DbSet<RequestAddress> RequestAddresses => Set<RequestAddress>();
+    public DbSet<Offer> Offers => Set<Offer>();
+    public DbSet<JobPart> JobParts => Set<JobPart>();
+    public DbSet<Review> Reviews => Set<Review>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<RequestStatusHistory> RequestStatusHistories => Set<RequestStatusHistory>();
 
     protected override void OnModelCreating(ModelBuilder mb) =>
         mb.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
@@ -26,6 +33,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             if (e.Entity is User u) u.UpdatedAt = now;
             else if (e.Entity is TechnicianProfile p) p.UpdatedAt = now;
+            else if (e.Entity is RepairRequest r) r.UpdatedAt = now;
         }
         return base.SaveChangesAsync(ct);
     }
