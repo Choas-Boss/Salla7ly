@@ -1,4 +1,5 @@
 using FixItForMe.DataAccess.Entities;
+using Contracts.Requests;
 
 namespace FixItForMe.DataAccess.Repositories;
 
@@ -25,6 +26,13 @@ public interface IRepairRequestRepository
     Task<bool> CityExistsAsync(long cityId, CancellationToken ct = default);
     Task<bool> CategoryExistsAsync(long categoryId, CancellationToken ct = default);
     Task<bool> HazardTypeExistsAsync(long hazardTypeId, CancellationToken ct = default);
+    Task<(IReadOnlyList<OpenRequestFeedItemDto> Items, int Total)> GetOpenFeedAsync(
+    long technicianId,
+    OpenFeedFilterDto filter,
+    CancellationToken ct = default);
 
+    Task<bool> IsVerifiedTechnicianAsync(
+    long technicianId,
+    CancellationToken ct = default);
 
 }

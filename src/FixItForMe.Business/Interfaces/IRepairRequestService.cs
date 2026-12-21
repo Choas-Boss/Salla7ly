@@ -22,4 +22,8 @@ public interface IRepairRequestService
     long id,
     CancelRequestDto dto,
     CancellationToken ct = default);
+
+    Task<PagedResult<OpenRequestFeedItemDto>> GetOpenFeedAsync(
+    OpenFeedFilterDto filter,
+    CancellationToken ct = default);
 }

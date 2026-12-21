@@ -149,4 +149,28 @@ public class RepairRequestService : IRepairRequestService
                 "The repair request was modified by another user. Please refresh and try again.");
         }
     }
+
+    public async Task<PagedResult<OpenRequestFeedItemDto>> GetOpenFeedAsync(
+    OpenFeedFilterDto filter,
+    CancellationToken ct = default)
+    {
+        if (_currentUser.Role != UserRole.Technician)
+            throw new ForbiddenException("Only technicians can view the open feed.");
+
+        var technicianId = _currentUser.RequiredUserId;
+
+        if (!await _repo.IsVerifiedTechnicianAsync(technicianId, ct))
+            throw new ForbiddenException("Only verified technicians can view the open feed.");
+
+        var (items, total) = await _repo.GetOpenFeedAsync(
+            technicianId,
+            filter,
+            ct);
+
+        return new PagedResult<OpenRequestFeedItemDto>(
+            items,
+            total,
+            filter.Page,
+            filter.PageSize);
+    }
 }
