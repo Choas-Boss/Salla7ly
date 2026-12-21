@@ -1,0 +1,34 @@
+using FixItForMe.Business.Infrastructure;
+using FixItForMe.Business.Options;
+using FixItForMe.Business.Validators;
+using FluentValidation;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace FixItForMe.Business;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddBusiness(this IServiceCollection s, IConfiguration cfg)
+    {
+        s.Configure<JwtOptions>(cfg.GetSection("Jwt"));
+        s.Configure<OtpOptions>(cfg.GetSection("Otp"));
+        s.Configure<FileStorageOptions>(cfg.GetSection("FileStorage"));
+
+        s.AddValidatorsFromAssemblyContaining<RegisterRequestValidator>();
+
+        s.AddScoped<IAuthService, AuthService>();
+        s.AddScoped<IOtpService, OtpService>();
+        s.AddScoped<ITokenService, TokenService>();
+        s.AddScoped<ITechnicianService, TechnicianService>();
+        s.AddScoped<IVerificationService, VerificationService>();
+        s.AddScoped<IAdminService, AdminService>();
+        s.AddScoped<ICatalogService, CatalogService>();
+        s.AddScoped<IEmergencyService, EmergencyService>();
+
+        s.AddSingleton<IFileStorageService, FileStorageService>();
+        s.AddSingleton<ISmsSender, SmsSender>();
+
+        return s;
+    }
+}

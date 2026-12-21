@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FixItForMe.Api/FixItForMe.Api.csproj" />
+    <Project Path="src/FixItForMe.Business/FixItForMe.Business.csproj" />
+    <Project Path="src/FixItForMe.Contracts/FixItForMe.Contracts.csproj" />
+    <Project Path="src/FixItForMe.DataAccess/FixItForMe.DataAccess.csproj" />
+  </Folder>
+</Solution>
