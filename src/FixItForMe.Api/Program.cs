@@ -1,9 +1,9 @@
-using System.Text;
-using System.Text.Json.Serialization;
 using FixItForMe.Api.Auth;
 using FixItForMe.Api.Middleware;
 using FixItForMe.Business;
+using FixItForMe.Business.Interfaces;
 using FixItForMe.Business.Options;
+using FixItForMe.Business.Services;
 using FixItForMe.DataAccess;
 using FixItForMe.DataAccess.Context;
 using FixItForMe.DataAccess.Seed;
@@ -11,6 +11,10 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using System.Text;
+using System.Text.Json.Serialization;
+
+
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,7 +25,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.AddScoped<IJobService, JobService>();
 builder.Services.AddScoped<IJobPartService, JobPartService>();
-
+builder.Services.AddScoped<INotificationService, NotificationService>();
 var jwt = builder.Configuration
     .GetSection("Jwt")
     .Get<JwtOptions>()!;
