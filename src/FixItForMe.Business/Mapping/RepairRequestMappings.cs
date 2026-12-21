@@ -1,6 +1,6 @@
 using Contracts.Requests;
 using FixItForMe.DataAccess.Entities;
-
+using FixItForMe.Contracts.Common;
 namespace FixItForMe.Business.Mapping;
 
 public static class RepairRequestMappings
@@ -19,7 +19,7 @@ public static class RepairRequestMappings
             HazardTypeId = dto.IsEmergency
                 ? (long?)dto.HazardTypeId
                 : null,
-            Status = RequestStatus.Open,
+            Status = RequestStatus.Pending,
             CreatedAt = DateTime.UtcNow,
 
             Address = new RequestAddress
@@ -45,7 +45,7 @@ public static class RepairRequestMappings
             Description = request.Description,
             IsEmergency = request.IsEmergency,
             HazardTypeId = request.HazardTypeId,
-            CreatedAt = request.CreatedAt,
+            CreatedAt = request.CreatedAt.UtcDateTime,
 
             Address = new RequestAddressDto
             {
@@ -64,7 +64,7 @@ public static class RepairRequestMappings
                 FromStatus = h.FromStatus?.ToString(),
                 ToStatus = h.ToStatus.ToString(),
                 Reason = h.Reason,
-                ChangedAt = h.ChangedAt
+                ChangedAt = h.ChangedAt.UtcDateTime
             })
             .ToList(),
         };
@@ -87,7 +87,7 @@ public static class RepairRequestMappings
 
             Description = request.Description,
             IsEmergency = request.IsEmergency,
-            CreatedAt = request.CreatedAt
+            CreatedAt = request.CreatedAt.UtcDateTime
         };
     }
 }

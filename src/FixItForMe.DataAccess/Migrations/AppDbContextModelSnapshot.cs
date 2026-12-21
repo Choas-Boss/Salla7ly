@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220073145_AddRepairRequests";
+    public override string LastMigrationId => "20261221150641_AddRepairRequestChanges";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -103,12 +103,141 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Name")
                     .IsRequired()
-                    .HasMaxLength(100)
-                    .HasColumnType("nvarchar(100)");
+                    .HasColumnType("nvarchar(max)");
 
                 b.HasKey("Id");
 
                 b.ToTable("HazardTypes");
+            });
+
+        modelBuilder.Entity("FixItForMe.DataAccess.Entities.JobPart", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<DateTimeOffset?>("DecidedAt")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(150)
+                    .HasColumnType("nvarchar(150)");
+
+                b.Property<int>("Quantity")
+                    .HasColumnType("int");
+
+                b.Property<long>("RequestId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<decimal>("UnitPrice")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("RequestId");
+
+                b.ToTable("JobParts");
+            });
+
+        modelBuilder.Entity("FixItForMe.DataAccess.Entities.Notification", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<bool>("IsRead")
+                    .HasColumnType("bit");
+
+                b.Property<string>("Message")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<long?>("RequestId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(150)
+                    .HasColumnType("nvarchar(150)");
+
+                b.Property<long>("UserId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("RequestId");
+
+                b.HasIndex("UserId", "IsRead");
+
+                b.ToTable("Notifications");
+            });
+
+        modelBuilder.Entity("FixItForMe.DataAccess.Entities.Offer", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<int>("EstimatedHours")
+                    .HasColumnType("int");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<decimal>("Price")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<long>("RequestId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<long>("TechnicianId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("TechnicianId");
+
+                b.HasIndex("RequestId", "TechnicianId")
+                    .IsUnique()
+                    .HasFilter("[Status] <> 'Withdrawn'");
+
+                b.ToTable("Offers");
             });
 
         modelBuilder.Entity("FixItForMe.DataAccess.Entities.PhoneVerification", b =>
@@ -202,6 +331,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
+                b.Property<long?>("AssignedTechnicianId")
+                    .HasColumnType("bigint");
+
                 b.Property<long>("CategoryId")
                     .HasColumnType("bigint");
 
@@ -211,8 +343,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("ClientId")
                     .HasColumnType("bigint");
 
-                b.Property<DateTime>("CreatedAt")
-                    .HasColumnType("datetime2");
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("datetimeoffset");
 
                 b.Property<string>("Description")
                     .IsRequired()
@@ -231,15 +363,25 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAddOrUpdate()
                     .HasColumnType("rowversion");
 
+                b.Property<int?>("ServiceId")
+                    .HasColumnType("int");
+
                 b.Property<string>("Status")
                     .IsRequired()
-                    .HasMaxLength(30)
-                    .HasColumnType("nvarchar(30)");
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
 
-                b.Property<DateTime?>("UpdatedAt")
-                    .HasColumnType("datetime2");
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(150)
+                    .HasColumnType("nvarchar(150)");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("datetimeoffset");
 
                 b.HasKey("Id");
+
+                b.HasIndex("AssignedTechnicianId");
 
                 b.HasIndex("CategoryId");
 
@@ -248,6 +390,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ClientId");
 
                 b.HasIndex("HazardTypeId");
+
+                b.HasIndex("ServiceId");
 
                 b.HasIndex("Status", "CityId", "CategoryId");
 
@@ -264,12 +408,15 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Building")
                     .IsRequired()
-                    .HasMaxLength(100)
-                    .HasColumnType("nvarchar(100)");
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<string>("Details")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
 
                 b.Property<string>("Floor")
-                    .HasMaxLength(50)
-                    .HasColumnType("nvarchar(50)");
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<double?>("Latitude")
                     .HasColumnType("float");
@@ -278,10 +425,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("float");
 
                 b.Property<string>("Notes")
-                    .HasMaxLength(500)
-                    .HasColumnType("nvarchar(500)");
+                    .HasColumnType("nvarchar(max)");
 
-                b.Property<long>("RepairRequestId")
+                b.Property<long>("RequestId")
                     .HasColumnType("bigint");
 
                 b.Property<string>("Street")
@@ -291,7 +437,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("RepairRequestId")
+                b.HasIndex("RequestId")
                     .IsUnique();
 
                 b.ToTable("RequestAddresses");
@@ -305,33 +451,76 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
-                b.Property<DateTime>("ChangedAt")
-                    .HasColumnType("datetime2");
+                b.Property<DateTimeOffset>("ChangedAt")
+                    .HasColumnType("datetimeoffset");
 
                 b.Property<long?>("ChangedByUserId")
                     .HasColumnType("bigint");
 
                 b.Property<string>("FromStatus")
-                    .HasMaxLength(30)
-                    .HasColumnType("nvarchar(30)");
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
 
                 b.Property<string>("Reason")
-                    .HasMaxLength(500)
-                    .HasColumnType("nvarchar(500)");
+                    .HasColumnType("nvarchar(max)");
 
-                b.Property<long>("RepairRequestId")
+                b.Property<long>("RequestId")
                     .HasColumnType("bigint");
 
                 b.Property<string>("ToStatus")
                     .IsRequired()
-                    .HasMaxLength(30)
-                    .HasColumnType("nvarchar(30)");
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
 
                 b.HasKey("Id");
 
-                b.HasIndex("RepairRequestId");
+                b.HasIndex("ChangedByUserId");
+
+                b.HasIndex("RequestId");
 
                 b.ToTable("RequestStatusHistories");
+            });
+
+        modelBuilder.Entity("FixItForMe.DataAccess.Entities.Review", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("ClientId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Comment")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<int>("Rating")
+                    .HasColumnType("int");
+
+                b.Property<long>("RequestId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("TechnicianId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ClientId");
+
+                b.HasIndex("RequestId")
+                    .IsUnique();
+
+                b.HasIndex("TechnicianId");
+
+                b.ToTable("Reviews", t =>
+                    {
+                        t.HasCheckConstraint("CK_Reviews_Rating", "[Rating] BETWEEN 1 AND 5");
+                    });
             });
 
         modelBuilder.Entity("FixItForMe.DataAccess.Entities.Service", b =>
@@ -574,6 +763,54 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("FixItForMe.DataAccess.Entities.JobPart", b =>
+            {
+                b.HasOne("FixItForMe.DataAccess.Entities.RepairRequest", "Request")
+                    .WithMany()
+                    .HasForeignKey("RequestId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Request");
+            });
+
+        modelBuilder.Entity("FixItForMe.DataAccess.Entities.Notification", b =>
+            {
+                b.HasOne("FixItForMe.DataAccess.Entities.RepairRequest", "Request")
+                    .WithMany()
+                    .HasForeignKey("RequestId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("FixItForMe.DataAccess.Entities.User", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Request");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("FixItForMe.DataAccess.Entities.Offer", b =>
+            {
+                b.HasOne("FixItForMe.DataAccess.Entities.RepairRequest", "Request")
+                    .WithMany()
+                    .HasForeignKey("RequestId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("FixItForMe.DataAccess.Entities.User", "Technician")
+                    .WithMany()
+                    .HasForeignKey("TechnicianId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Request");
+
+                b.Navigation("Technician");
+            });
+
         modelBuilder.Entity("FixItForMe.DataAccess.Entities.RefreshToken", b =>
             {
                 b.HasOne("FixItForMe.DataAccess.Entities.User", "User")
@@ -587,6 +824,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("FixItForMe.DataAccess.Entities.RepairRequest", b =>
             {
+                b.HasOne("FixItForMe.DataAccess.Entities.User", "AssignedTechnician")
+                    .WithMany()
+                    .HasForeignKey("AssignedTechnicianId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 b.HasOne("FixItForMe.DataAccess.Entities.Category", "Category")
                     .WithMany()
                     .HasForeignKey("CategoryId")
@@ -607,8 +849,14 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.HasOne("FixItForMe.DataAccess.Entities.HazardType", "HazardType")
                     .WithMany()
-                    .HasForeignKey("HazardTypeId")
+                    .HasForeignKey("HazardTypeId");
+
+                b.HasOne("FixItForMe.DataAccess.Entities.Service", "Service")
+                    .WithMany()
+                    .HasForeignKey("ServiceId")
                     .OnDelete(DeleteBehavior.Restrict);
+
+                b.Navigation("AssignedTechnician");
 
                 b.Navigation("Category");
 
@@ -617,28 +865,64 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Client");
 
                 b.Navigation("HazardType");
+
+                b.Navigation("Service");
             });
 
         modelBuilder.Entity("FixItForMe.DataAccess.Entities.RequestAddress", b =>
             {
-                b.HasOne("FixItForMe.DataAccess.Entities.RepairRequest", "RepairRequest")
+                b.HasOne("FixItForMe.DataAccess.Entities.RepairRequest", "Request")
                     .WithOne("Address")
-                    .HasForeignKey("FixItForMe.DataAccess.Entities.RequestAddress", "RepairRequestId")
+                    .HasForeignKey("FixItForMe.DataAccess.Entities.RequestAddress", "RequestId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
-                b.Navigation("RepairRequest");
+                b.Navigation("Request");
             });
 
         modelBuilder.Entity("FixItForMe.DataAccess.Entities.RequestStatusHistory", b =>
             {
-                b.HasOne("FixItForMe.DataAccess.Entities.RepairRequest", "RepairRequest")
+                b.HasOne("FixItForMe.DataAccess.Entities.User", "ChangedByUser")
+                    .WithMany()
+                    .HasForeignKey("ChangedByUserId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("FixItForMe.DataAccess.Entities.RepairRequest", "Request")
                     .WithMany("StatusHistory")
-                    .HasForeignKey("RepairRequestId")
+                    .HasForeignKey("RequestId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
-                b.Navigation("RepairRequest");
+                b.Navigation("ChangedByUser");
+
+                b.Navigation("Request");
+            });
+
+        modelBuilder.Entity("FixItForMe.DataAccess.Entities.Review", b =>
+            {
+                b.HasOne("FixItForMe.DataAccess.Entities.User", "Client")
+                    .WithMany()
+                    .HasForeignKey("ClientId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("FixItForMe.DataAccess.Entities.RepairRequest", "Request")
+                    .WithMany()
+                    .HasForeignKey("RequestId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("FixItForMe.DataAccess.Entities.User", "Technician")
+                    .WithMany()
+                    .HasForeignKey("TechnicianId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Client");
+
+                b.Navigation("Request");
+
+                b.Navigation("Technician");
             });
 
         modelBuilder.Entity("FixItForMe.DataAccess.Entities.Service", b =>

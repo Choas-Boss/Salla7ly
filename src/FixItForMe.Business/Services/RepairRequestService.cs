@@ -115,9 +115,9 @@ public class RepairRequestService : IRepairRequestService
         if (request is null)
             throw new NotFoundException("Repair request not found.");
 
-        if (request.Status != FixItForMe.DataAccess.Entities.RequestStatus.Open)
+        if (request.Status != FixItForMe.Contracts.Common.RequestStatus.Pending)
             throw new BusinessRuleException(
-                "Only open repair requests can be cancelled.");
+                "Only pending repair requests can be cancelled.");
 
         var reason = dto.Reason?.Trim();
 
@@ -130,13 +130,13 @@ public class RepairRequestService : IRepairRequestService
         request.StatusHistory.Add(new RequestStatusHistory
         {
             FromStatus = request.Status,
-            ToStatus = FixItForMe.DataAccess.Entities.RequestStatus.Cancelled,
+            ToStatus = FixItForMe.Contracts.Common.RequestStatus.Cancelled,
             ChangedByUserId = _currentUser.RequiredUserId,
             Reason = reason,
             ChangedAt = now
         });
 
-        request.Status = FixItForMe.DataAccess.Entities.RequestStatus.Cancelled;
+        request.Status = FixItForMe.Contracts.Common.RequestStatus.Cancelled;
         request.UpdatedAt = now;
 
         try

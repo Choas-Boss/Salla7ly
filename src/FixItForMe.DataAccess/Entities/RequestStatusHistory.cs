@@ -1,17 +1,22 @@
-namespace FixItForMe.DataAccess.Entities;
 
+using FixItForMe.Contracts.Common;
+
+namespace FixItForMe.DataAccess.Entities;
 
 public class RequestStatusHistory
 {
     public long Id { get; set; }
 
-    public long RepairRequestId { get; set; }
-    public RepairRequest RepairRequest { get; set; } = null!;
+    public long RequestId { get; set; }
+    public RepairRequest Request { get; set; } = null!;
 
     public RequestStatus? FromStatus { get; set; }
     public RequestStatus ToStatus { get; set; }
 
     public long? ChangedByUserId { get; set; }
+    public User? ChangedByUser { get; set; }
+
     public string? Reason { get; set; }
-    public DateTime ChangedAt { get; set; } = DateTime.UtcNow;
+
+    public DateTimeOffset ChangedAt { get; set; } = DateTimeOffset.UtcNow;
 }
