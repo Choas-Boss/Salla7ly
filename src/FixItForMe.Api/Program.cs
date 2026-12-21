@@ -19,6 +19,8 @@ builder.Services.AddBusiness(builder.Configuration);
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+builder.Services.AddScoped<IJobService, JobService>();
+builder.Services.AddScoped<IJobPartService, JobPartService>();
 
 var jwt = builder.Configuration
     .GetSection("Jwt")
