@@ -7,4 +7,5 @@ public interface ApiClient {
     LoginResponse login(String email, String password) throws ApiException;
     void register(RegisterRequest req) throws ApiException;
     List<RequestDto> getMyRequests() throws ApiException;
+    void createReview(int requestId, int rating, String comment) throws ApiException;
 }
