@@ -5,7 +5,7 @@ namespace FixItForMe.Contracts.Jobs;
 
 
 public record JobStatusHistoryItemDto(
-    RequestStatus FromStatus,
+    RequestStatus? FromStatus,
     RequestStatus ToStatus,
     DateTimeOffset ChangedAt
 );

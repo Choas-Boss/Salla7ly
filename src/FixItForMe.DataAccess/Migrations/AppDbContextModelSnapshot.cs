@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220170642_AddRequestsOffersJobs";
+    public override string LastMigrationId => "20261221150641_AddRepairRequestChanges";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -91,6 +91,23 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Cities");
+            });
+
+        modelBuilder.Entity("FixItForMe.DataAccess.Entities.HazardType", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.HasKey("Id");
+
+                b.ToTable("HazardTypes");
             });
 
         modelBuilder.Entity("FixItForMe.DataAccess.Entities.JobPart", b =>
@@ -334,6 +351,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(2000)
                     .HasColumnType("nvarchar(2000)");
 
+                b.Property<long?>("HazardTypeId")
+                    .HasColumnType("bigint");
+
                 b.Property<bool>("IsEmergency")
                     .HasColumnType("bit");
 
@@ -369,6 +389,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ClientId");
 
+                b.HasIndex("HazardTypeId");
+
                 b.HasIndex("ServiceId");
 
                 b.HasIndex("Status", "CityId", "CategoryId");
@@ -384,16 +406,26 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
+                b.Property<string>("Building")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
                 b.Property<string>("Details")
                     .IsRequired()
                     .HasMaxLength(500)
                     .HasColumnType("nvarchar(500)");
+
+                b.Property<string>("Floor")
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<double?>("Latitude")
                     .HasColumnType("float");
 
                 b.Property<double?>("Longitude")
                     .HasColumnType("float");
+
+                b.Property<string>("Notes")
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<long>("RequestId")
                     .HasColumnType("bigint");
@@ -426,9 +458,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint");
 
                 b.Property<string>("FromStatus")
-                    .IsRequired()
                     .HasMaxLength(20)
                     .HasColumnType("nvarchar(20)");
+
+                b.Property<string>("Reason")
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<long>("RequestId")
                     .HasColumnType("bigint");
@@ -813,6 +847,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
 
+                b.HasOne("FixItForMe.DataAccess.Entities.HazardType", "HazardType")
+                    .WithMany()
+                    .HasForeignKey("HazardTypeId");
+
                 b.HasOne("FixItForMe.DataAccess.Entities.Service", "Service")
                     .WithMany()
                     .HasForeignKey("ServiceId")
@@ -825,6 +863,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("City");
 
                 b.Navigation("Client");
+
+                b.Navigation("HazardType");
 
                 b.Navigation("Service");
             });
@@ -848,7 +888,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict);
 
                 b.HasOne("FixItForMe.DataAccess.Entities.RepairRequest", "Request")
-                    .WithMany()
+                    .WithMany("StatusHistory")
                     .HasForeignKey("RequestId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
@@ -969,6 +1009,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
             {
                 b.Navigation("Address")
                     .IsRequired();
+
+                b.Navigation("StatusHistory");
             });
 
         modelBuilder.Entity("FixItForMe.DataAccess.Entities.TechnicianProfile", b =>

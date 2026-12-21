@@ -1,5 +1,6 @@
 namespace FixItForMe.DataAccess.Entities;
 
+
 public class City
 {
     public long Id { get; set; }

@@ -4,6 +4,8 @@ using FixItForMe.Business.Validators;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using FixItForMe.Business.Interfaces;
+using FixItForMe.Business.Services;
 
 namespace FixItForMe.Business;
 
@@ -25,6 +27,7 @@ public static class DependencyInjection
         s.AddScoped<IAdminService, AdminService>();
         s.AddScoped<ICatalogService, CatalogService>();
         s.AddScoped<IEmergencyService, EmergencyService>();
+        s.AddScoped<IRepairRequestService, RepairRequestService>();
 
         s.AddSingleton<IFileStorageService, FileStorageService>();
         s.AddSingleton<ISmsSender, SmsSender>();

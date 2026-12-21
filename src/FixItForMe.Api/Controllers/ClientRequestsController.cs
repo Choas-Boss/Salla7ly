@@ -1,33 +1,86 @@
+using Contracts.Requests;
+using FluentValidation;
+using FixItForMe.Business.Interfaces;
 using FixItForMe.Contracts.Common;
-using FixItForMe.Contracts.Requests;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FixItForMe.Api.Controllers;
 
 [ApiController]
 [Route("api/client/requests")]
-public class ClientRequestsController : ControllerBase
+[Authorize(Roles = "Client")]
+public class ClientRequestsController(
+    IRepairRequestService service,
+    IValidator<CreateRepairRequestDto> validator) : ControllerBase
 {
     [HttpPost]
-    [ProducesResponseType<ClientRequestDto>(201)]
-    public IActionResult Create(CreateClientRequest request)
-        => StatusCode(501);
+    [ProducesResponseType<RepairRequestDetailsDto>(201)]
+    [ProducesResponseType(400)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    public async Task<ActionResult<RepairRequestDetailsDto>> Create(
+        CreateRepairRequestDto dto,
+        CancellationToken ct)
+    {
+        var validation = await validator.ValidateAsync(dto, ct);
+
+        if (!validation.IsValid)
+            return BadRequest(validation.Errors);
+
+        var result = await service.CreateAsync(dto, ct);
+
+        return CreatedAtAction(
+            nameof(GetById),
+            new { id = result.Id },
+            result);
+    }
 
     [HttpGet]
-    [ProducesResponseType<PagedResult<ClientRequestDto>>(200)]
-    public IActionResult GetMine(
-        [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20)
-        => StatusCode(501);
+    [ProducesResponseType<PagedResult<RepairRequestSummaryDto>>(200)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    public async Task<ActionResult<PagedResult<RepairRequestSummaryDto>>> GetMine(
+    [FromQuery] PaginationQuery query,
+    CancellationToken ct)
+    {
+        var result = await service.GetMineAsync(
+            query.Page,
+            query.PageSize,
+            ct);
 
-    [HttpGet("{id:int}")]
-    [ProducesResponseType<ClientRequestDto>(200)]
+        return Ok(result);
+    }
+
+    [HttpGet("{id:long}")]
+    [ProducesResponseType<RepairRequestDetailsDto>(200)]
     [ProducesResponseType(404)]
-    public IActionResult GetById(int id)
-        => StatusCode(501);
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    public async Task<ActionResult<RepairRequestDetailsDto>> GetById(
+        long id,
+        CancellationToken ct)
+    {
+        var result = await service.GetDetailsAsync(id, ct);
 
-    [HttpPost("{id:int}/cancel")]
+        return Ok(result);
+    }
+
+    [HttpPost("{id:long}/cancel")]
     [ProducesResponseType(204)]
-    public IActionResult Cancel(int id)
-        => StatusCode(501);
+    [ProducesResponseType(400)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
+    [ProducesResponseType(409)]
+    [ProducesResponseType(422)]
+    public async Task<IActionResult> Cancel(
+    long id,
+    [FromBody] CancelRequestDto dto,
+    CancellationToken ct)
+    {
+        await service.CancelAsync(id, dto, ct);
+
+        return NoContent();
+    }
 }

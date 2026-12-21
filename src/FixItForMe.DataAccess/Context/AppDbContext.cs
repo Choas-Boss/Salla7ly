@@ -1,7 +1,8 @@
-namespace FixItForMe.DataAccess.Context;
 
 using FixItForMe.DataAccess.Entities;
 using Microsoft.EntityFrameworkCore;
+
+namespace FixItForMe.DataAccess.Context;
 
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
@@ -15,13 +16,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<TechnicianCategory> TechnicianCategories => Set<TechnicianCategory>();
     public DbSet<TechnicianCity> TechnicianCities => Set<TechnicianCity>();
     public DbSet<VerificationDocument> VerificationDocuments => Set<VerificationDocument>();
+
     public DbSet<RepairRequest> RepairRequests => Set<RepairRequest>();
     public DbSet<RequestAddress> RequestAddresses => Set<RequestAddress>();
+    public DbSet<RequestStatusHistory> RequestStatusHistories => Set<RequestStatusHistory>();
+    public DbSet<HazardType> HazardTypes => Set<HazardType>();
+
     public DbSet<Offer> Offers => Set<Offer>();
     public DbSet<JobPart> JobParts => Set<JobPart>();
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<Notification> Notifications => Set<Notification>();
-    public DbSet<RequestStatusHistory> RequestStatusHistories => Set<RequestStatusHistory>();
 
     protected override void OnModelCreating(ModelBuilder mb) =>
         mb.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
@@ -29,12 +33,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public override Task<int> SaveChangesAsync(CancellationToken ct = default)
     {
         var now = DateTimeOffset.UtcNow;
+
         foreach (var e in ChangeTracker.Entries().Where(e => e.State == EntityState.Modified))
         {
             if (e.Entity is User u) u.UpdatedAt = now;
             else if (e.Entity is TechnicianProfile p) p.UpdatedAt = now;
             else if (e.Entity is RepairRequest r) r.UpdatedAt = now;
         }
+
         return base.SaveChangesAsync(ct);
     }
 }

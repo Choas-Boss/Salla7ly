@@ -16,9 +16,9 @@ public class RequestStatusHistoryConfiguration : IEntityTypeConfiguration<Reques
         b.HasIndex(x => x.RequestId);
 
         b.HasOne(x => x.Request)
-            .WithMany()
-            .HasForeignKey(x => x.RequestId)
-            .OnDelete(DeleteBehavior.Cascade);
+        .WithMany(r => r.StatusHistory)
+         .HasForeignKey(x => x.RequestId)
+        .OnDelete(DeleteBehavior.Cascade);
         b.HasOne(x => x.ChangedByUser)
             .WithMany()
             .HasForeignKey(x => x.ChangedByUserId)
