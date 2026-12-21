@@ -1,9 +1,12 @@
 package com.salla7ly.gui.api;
 
 import com.salla7ly.gui.model.*;
+import java.math.BigDecimal;
 import java.util.List;
 
 public class MockApiClient implements ApiClient {
+
+    private boolean offerAccepted = false;
 
     @Override
     public LoginResponse login(String email, String password) throws ApiException {
@@ -30,6 +33,24 @@ public class MockApiClient implements ApiClient {
             new RequestDto(2, "تماس كهربائي", "كهرباء", "Open", true),
             new RequestDto(3, "تصليح غسالة", "أجهزة منزلية", "Assigned", false)
         );
+    }
+
+@Override
+public List<OfferDto> getOffersForRequest(long requestId) throws ApiException {
+    simulateDelay();
+    return List.of(
+        new OfferDto(1, requestId, 11, "أحمد السباك", 4.7, new BigDecimal("250"), 3, "معايا قطع الغيار", "Pending", "2026-12-22T10:00:00Z"),
+        new OfferDto(2, requestId, 12, "محمود علي", 4.9, new BigDecimal("300"), 2, null, "Pending", "2026-12-22T10:05:00Z"),
+        new OfferDto(3, requestId, 13, "كريم حسن", 4.2, new BigDecimal("220"), 24, "أجي بكرة الصبح", "Pending", "2026-12-22T10:10:00Z")
+    );
+}
+
+    @Override
+    public void acceptOffer(long offerId) throws ApiException {
+        simulateDelay();
+        if (offerAccepted) {
+        throw new ApiException(409, "الطلب اتقبل له عرض تاني قبل كده");        }
+        offerAccepted = true;
     }
 
     // بيحاكي بطء النت عشان تجربي الـ Loading

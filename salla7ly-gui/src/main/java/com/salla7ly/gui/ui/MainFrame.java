@@ -8,6 +8,7 @@ public class MainFrame extends JFrame {
     private final CardLayout cardLayout = new CardLayout();
     private final JPanel container = new JPanel(cardLayout);
     private final ApiClient api;
+    private OfferComparisonPanel offersPanel;
 
     public MainFrame(ApiClient api) {
         this.api = api;
@@ -19,7 +20,6 @@ public class MainFrame extends JFrame {
         container.add(new LoginPanel(this, api), "login");
         container.add(new RegisterPanel(this, api), "register");
         container.add(new ClientDashboard(this, api), "dashboard");
-        container.add(new OfferComparisonPanel(this, api), "offers");
 
         add(container);
         showScreen("login");
@@ -27,5 +27,20 @@ public class MainFrame extends JFrame {
 
     public void showScreen(String name) {
         cardLayout.show(container, name);
+    }
+
+    /** بيفتح شاشة مقارنة العروض لطلب معين */
+    public void showOffers(long requestId) {
+        if (offersPanel != null) {
+            container.remove(offersPanel);
+        }
+        offersPanel = new OfferComparisonPanel(
+                api,
+                requestId,
+                () -> showScreen("dashboard"),   // رجوع
+                () -> showScreen("dashboard"));  // بعد القبول
+        container.add(offersPanel, "offers");
+        container.revalidate();
+        showScreen("offers");
     }
 }

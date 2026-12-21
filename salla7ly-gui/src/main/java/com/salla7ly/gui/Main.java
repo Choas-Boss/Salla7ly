@@ -9,4 +9,4 @@ public class Main {
         MockApiClient client = new MockApiClient();
         SwingUtilities.invokeLater(() -> new MainFrame(client).setVisible(true));
     }
-}
+} 
