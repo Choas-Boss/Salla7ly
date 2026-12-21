@@ -61,9 +61,55 @@ public class OfferService(AppDbContext db, ICurrentUser currentUser,
         await db.SaveChangesAsync(ct);
     }
 
-    public Task<IReadOnlyList<OfferDto>> GetForRequestAsync(long requestId, string sortBy = "price", CancellationToken ct = default)
-        => throw new NotImplementedException();
+    public async Task<IReadOnlyList<OfferDto>> GetForRequestAsync(long requestId, string sortBy = "price", CancellationToken ct = default)
+    {
+        var request = await db.RepairRequests.FirstOrDefaultAsync(r => r.Id == requestId, ct)
+            ?? throw new NotFoundException("Request not found.");
 
-    public Task AcceptAsync(long offerId, CancellationToken ct = default)
-        => throw new NotImplementedException();
+        if (request.ClientId != currentUser.UserId)
+            throw new ForbiddenException("This is not your request.");
+
+        var query = db.Offers.Where(o => o.RequestId == requestId && o.Status != OfferStatus.Withdrawn);
+
+        query = sortBy == "time"
+            ? query.OrderBy(o => o.EstimatedHours)
+            : query.OrderBy(o => o.Price);
+
+        return await query
+            .Select(o => new OfferDto(o.Id, o.RequestId, o.TechnicianId, o.Technician.FullName, 0,
+                o.Price, o.EstimatedHours, o.Note, o.Status.ToString(), o.CreatedAt))
+            .ToListAsync(ct);
+    }
+    public async Task AcceptAsync(long offerId, CancellationToken ct = default)
+    {
+        var offer = await db.Offers.Include(o => o.Request)
+            .FirstOrDefaultAsync(o => o.Id == offerId, ct)
+            ?? throw new NotFoundException("Offer not found.");
+
+        if (offer.Request.ClientId != currentUser.UserId)
+            throw new ForbiddenException("This is not your request.");
+        if (offer.Request.Status != RequestStatus.Pending)
+            throw new ConflictException("Request already has an accepted offer.");
+        if (offer.Status != OfferStatus.Pending)
+            throw new BusinessRuleException("Offer is no longer available.");
+
+        offer.Status = OfferStatus.Accepted;
+        offer.Request.Status = RequestStatus.Accepted;
+
+        var others = await db.Offers
+            .Where(o => o.RequestId == offer.RequestId && o.Id != offerId && o.Status == OfferStatus.Pending)
+            .ToListAsync(ct);
+        foreach (var other in others)
+            other.Status = OfferStatus.Rejected;
+
+        try
+        {
+            // One SaveChanges = one transaction: all or nothing
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConflictException("Someone changed this request. Refresh and try again.");
+        }
+    }
 }
