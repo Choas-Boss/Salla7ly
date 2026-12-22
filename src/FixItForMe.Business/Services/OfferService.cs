@@ -1,5 +1,4 @@
-﻿
-using FixItForMe.Business.Exceptions;
+﻿using FixItForMe.Business.Exceptions;
 using FixItForMe.Business.Interfaces;
 using FixItForMe.Business.Mappings;
 using FixItForMe.Contracts.Common;
@@ -35,6 +34,28 @@ public class OfferService(
 
         if (request.ClientId == techId)
             throw new BusinessRuleException("You cannot offer on your own request.");
+
+        // Technician must be verified and match the request category and city
+        var tech = await db.Set<TechnicianProfile>()
+            .AsNoTracking()
+            .Where(t => t.UserId == techId)
+            .Select(t => new
+            {
+                t.VerificationStatus,
+                HasCategory = t.Categories.Any(c => c.CategoryId == request.CategoryId),
+                HasCity = t.Cities.Any(c => c.CityId == request.CityId)
+            })
+            .FirstOrDefaultAsync(ct)
+            ?? throw new BusinessRuleException("Technician profile not found.");
+
+        if (tech.VerificationStatus != VerificationStatus.Verified)
+            throw new BusinessRuleException("Your account is not verified yet.");
+
+        if (!tech.HasCategory)
+            throw new BusinessRuleException("This request is outside your specialties.");
+
+        if (!tech.HasCity)
+            throw new BusinessRuleException("This request is outside your coverage cities.");
 
         if (await db.Offers.AnyAsync(
             o => o.RequestId == dto.RequestId && o.TechnicianId == techId, ct))
