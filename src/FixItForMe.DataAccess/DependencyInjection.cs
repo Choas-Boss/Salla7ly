@@ -15,6 +15,7 @@ public static class DependencyInjection
         s.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
         s.AddScoped<IUnitOfWork, UnitOfWork>();
         s.AddScoped<IRepairRequestRepository, RepairRequestRepository>();
+        s.AddScoped<IReviewRepository, ReviewRepository>();
         return s;
     }
 }
