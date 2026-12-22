@@ -67,12 +67,16 @@ public class OfferComparisonPanel extends JPanel {
 
     public void refresh() { loadOffers(); }
 
+    // زرار القبول يشتغل بس على عرض حالته Pending
     private void updateButtons() {
-        acceptButton.setEnabled(table.getSelectedRow() >= 0);
+        int row = table.getSelectedRow();
+        boolean pending = row >= 0 && "Pending".equals(
+                tableModel.getOffer(table.convertRowIndexToModel(row)).getStatus());
+        acceptButton.setEnabled(pending);
     }
 
     private void setBusy(boolean busy, String message) {
-        acceptButton.setEnabled(!busy && table.getSelectedRow() >= 0);
+        if (busy) acceptButton.setEnabled(false); else updateButtons();
         refreshButton.setEnabled(!busy);
         table.setEnabled(!busy);
         setCursor(busy ? Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR) : Cursor.getDefaultCursor());
@@ -148,9 +152,9 @@ public class OfferComparisonPanel extends JPanel {
         JOptionPane.showMessageDialog(this, msg, "خطأ", JOptionPane.ERROR_MESSAGE);
     }
 
-        // ---------- Table model ----------
+    // ---------- Table model ----------
     private static class OffersTableModel extends AbstractTableModel {
-        private final String[] cols = {"الفني", "السعر (جنيه)", "المدة (ساعات)", "التقييم", "ملاحظة"};
+        private final String[] cols = {"الفني", "السعر (جنيه)", "المدة (ساعات)", "التقييم", "الحالة", "ملاحظة"};
         private List<OfferDto> offers = new ArrayList<>();
 
         void setOffers(List<OfferDto> list) { offers = new ArrayList<>(list); fireTableDataChanged(); }
@@ -176,7 +180,18 @@ public class OfferComparisonPanel extends JPanel {
                 case 1: return o.getPrice();
                 case 2: return o.getEstimatedHours();
                 case 3: return o.getAverageRating();
+                case 4: return statusAr(o.getStatus());
                 default: return o.getNote() == null ? "" : o.getNote();
+            }
+        }
+
+        private static String statusAr(String s) {
+            if (s == null) return "";
+            switch (s) {
+                case "Pending":  return "في الانتظار";
+                case "Accepted": return "مقبول";
+                case "Rejected": return "مقفول";
+                default:         return s;
             }
         }
     }
