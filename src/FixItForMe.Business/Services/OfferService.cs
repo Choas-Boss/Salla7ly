@@ -58,7 +58,8 @@ public class OfferService(
             throw new BusinessRuleException("This request is outside your coverage cities.");
 
         if (await db.Offers.AnyAsync(
-            o => o.RequestId == dto.RequestId && o.TechnicianId == techId, ct))
+            o => o.RequestId == dto.RequestId && o.TechnicianId == techId
+                 && o.Status != OfferStatus.Withdrawn, ct))
             throw new BusinessRuleException("You already made an offer on this request.");
 
         var offer = new Offer
