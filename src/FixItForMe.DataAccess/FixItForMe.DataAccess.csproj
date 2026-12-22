@@ -14,4 +14,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Sql\Views\*.sql" />
+  </ItemGroup>
+
 </Project>
