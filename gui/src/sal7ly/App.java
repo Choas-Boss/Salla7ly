@@ -29,6 +29,9 @@ public class App {
     private final JFrame frame = new JFrame("صلحلي | لوحة الفني");
     private final JPanel cards = new JPanel(new CardLayout());
     private JPanel current;
+    /** the technician's own words for the profile step, held for this session */
+    private String profileName = ProfileScreen.DEFAULT_NAME;
+    private String profileBio = ProfileScreen.DEFAULT_BIO;
     /** rebuilds the screen currently on show, so a window resize can re-lay it out */
     private Runnable builder;
     private final javax.swing.Timer resizeTimer;
@@ -161,18 +164,17 @@ public class App {
     private void showProfile() {
         show(new ProfileScreen(new ProfileScreen.Actions() {
             public void next(String name, String bio) {
-                if (name.isEmpty()) {
-                    JOptionPane.showMessageDialog(frame, "الاسم مطلوب قبل ما تكمّل.",
-                            "بيانات ناقصة", JOptionPane.WARNING_MESSAGE);
-                    return;
-                }
+                // no server yet: the values are held for this session, so leaving the
+                // step and coming back shows what the technician typed instead of resetting
+                profileName = name;
+                profileBio = bio;
                 showDocuments();
             }
 
             public void back() {
                 showDashboard();
             }
-        }), "account", false, this::showProfile);
+        }, profileName, profileBio), "account", false, this::showProfile);
     }
 
     private void showDocuments() {
