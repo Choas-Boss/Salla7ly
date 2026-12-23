@@ -40,10 +40,27 @@ public class ProfileScreen extends JPanel {
     static final String SAMPLE_RATING = "موثّق · 4.9 من 5 (42 تقييم)";
     static final String SAMPLE_JOBS = "138 شغلانة مكتملة";
 
-    private final JTextField name = field("م. أحمد عبد الرحمن");
-    private final JTextField bio = field("فني سباكة وتأسيس وصيانة صحية خبرة 11 سنة.");
+    /** What the screen opens with until the technician types something of their own. */
+    public static final String DEFAULT_NAME = "م. أحمد عبد الرحمن";
+    public static final String DEFAULT_BIO = "فني سباكة وتأسيس وصيانة صحية خبرة 11 سنة.";
+
+    private final Actions actions;
+    private final JTextField name;
+    private final JTextField bio;
+    private final JLabel error;
 
     public ProfileScreen(Actions actions) {
+        this(actions, DEFAULT_NAME, DEFAULT_BIO);
+    }
+
+    /**
+     * @param initialName what the app already holds for this technician, so coming
+     *                    back to the step shows their own words instead of resetting
+     */
+    public ProfileScreen(Actions actions, String initialName, String initialBio) {
+        this.actions = actions;
+        this.name = field(initialName);
+        this.bio = field(initialBio);
         setLayout(null);
         setOpaque(false);
 
@@ -87,7 +104,7 @@ public class ProfileScreen extends JPanel {
 
         FlatButton next = new FlatButton("حفظ وكمل", FlatButton.Variant.PRIMARY, Theme.R_CTRL, 15);
         next.setBounds(Theme.px(300), Theme.px(595), Theme.px(128), Theme.px(48));
-        next.addActionListener(e -> actions.next(name.getText().trim(), bio.getText().trim()));
+        next.addActionListener(e -> submit());
         add(next);
 
         FlatButton back = new FlatButton("رجوع", FlatButton.Variant.SECONDARY, Theme.R_CTRL, 15);
@@ -95,8 +112,53 @@ public class ProfileScreen extends JPanel {
         back.addActionListener(e -> actions.back());
         add(back);
 
-        add(label("الاسم والنبذة بس هما اللي بيتعدلوا في الموك، ومفيش حفظ على السيرفر.",
+        add(label("الاسم والنبذة محفوظين في الجلسة دي بس، لحد ما الـAPI يتربط ويحفظهم على السيرفر.",
                 Theme.regular(12), Theme.MUTED, 300, 662, 840, 20, JLabel.RIGHT));
+
+        // the line under the two rows: empty until the step is submitted with a bad name
+        error = label("", Theme.regular(12), Theme.EMERGENCY, 275, 348, 790, 20, JLabel.RIGHT);
+        error.setVisible(false);
+        add(error);
+    }
+
+    /** null when the step can be saved, otherwise the line to show under the fields. */
+    public String validationError() {
+        String n = name.getText().trim();
+        if (n.isEmpty()) {
+            return "اكتب اسمك قبل ما تكمّل.";
+        }
+        if (n.length() < 3) {
+            return "الاسم لازم يكون 3 حروف على الأقل.";
+        }
+        return null;
+    }
+
+    /**
+     * Runs the step: an invalid name stays on the screen with the reason under the
+     * fields, a valid one hands the values to the app. True when it moved on.
+     */
+    public boolean submit() {
+        String problem = validationError();
+        if (problem != null) {
+            error.setText(problem);
+            error.setVisible(true);
+            name.requestFocusInWindow();
+            return false;
+        }
+        error.setVisible(false);
+        actions.next(name.getText().trim(), bio.getText().trim());
+        return true;
+    }
+
+    /** Fills the two rows; used by the screenshots and the checks. */
+    public void setValues(String nameValue, String bioValue) {
+        name.setText(nameValue);
+        bio.setText(bioValue);
+    }
+
+    /** The line currently shown under the fields, empty when there is none. */
+    public String errorText() {
+        return error.isVisible() ? error.getText() : "";
     }
 
     @Override
