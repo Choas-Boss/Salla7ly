@@ -80,6 +80,21 @@ public class SelfTest {
         check("local pick says it is not uploaded", docs.localText(0).equals(DocumentsScreen.LOCAL_LABEL));
         check("sample status is unchanged by the pick", before.equals(docs.statusText(0)));
 
+        // ---- request details: the two moves the screen offers ----
+        final boolean[] offer = {false};
+        final boolean[] declined = {false};
+        RequestDetailsScreen request = new RequestDetailsScreen(true, RequestDetailsScreen.TITLE,
+                new RequestDetailsScreen.Actions() {
+                    public void sendOffer(boolean isEmergency, String title) { offer[0] = true; }
+                    public void decline(String title) { declined[0] = true; }
+                });
+        check("details screen builds with " + request.getComponentCount() + " components",
+                request.getComponentCount() > 10);
+        clickButton(request, "ابعت عرضك");
+        check("details sends the technician to the quote", offer[0]);
+        clickButton(request, "رفض الطلب");
+        check("details can decline back to the dashboard", declined[0]);
+
         // ---- brand asset ships with the app, no network ----
         check("logo artwork is available locally", sal7ly.ui.components.Logo.available());
 
@@ -111,3 +126,4 @@ public class SelfTest {
         }
     }
 }
+
