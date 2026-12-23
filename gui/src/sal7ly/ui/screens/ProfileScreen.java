@@ -1,0 +1,173 @@
+package sal7ly.ui.screens;
+
+import sal7ly.ui.Theme;
+import sal7ly.ui.Ui;
+import sal7ly.ui.components.FlatButton;
+import sal7ly.ui.components.Pill;
+import sal7ly.ui.components.StepCard;
+
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JTextField;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Insets;
+import java.awt.RenderingHints;
+
+/**
+ * "12 · /onboarding/profile — تسجيل الفني: الملف الشخصي"
+ * Technician profile, step 1 of the onboarding wizard.
+ *
+ * The name and bio rows are editable fields and are the only values the screen
+ * changes; nothing is saved to a server. The specialties, the rating and the
+ * completed-jobs count are sample values: the technician assignment in the team
+ * plan asks for a profile with specialties and ratings, but the Figma file only
+ * has those numbers on the public profile frame (14 · /providers/:id), so they
+ * are shown here, marked as sample, instead of being invented.
+ */
+public class ProfileScreen extends JPanel {
+
+    public interface Actions {
+        void next(String name, String bio);
+
+        void back();
+    }
+
+    /** Sample strings, taken from the design's public provider profile frame. */
+    static final String[] SAMPLE_SPECIALTIES = {"سباكة", "تأسيس وصيانة صحية", "سخانات غاز"};
+    static final String SAMPLE_RATING = "موثّق · 4.9 من 5 (42 تقييم)";
+    static final String SAMPLE_JOBS = "138 شغلانة مكتملة";
+
+    private final JTextField name = field("م. أحمد عبد الرحمن");
+    private final JTextField bio = field("فني سباكة وتأسيس وصيانة صحية خبرة 11 سنة.");
+
+    public ProfileScreen(Actions actions) {
+        setLayout(null);
+        setOpaque(false);
+
+        StepCard step = new StepCard("البيانات الأساسية للفني", 1, 6);
+        step.setBounds(Theme.px(300), Theme.px(135), Theme.px(840), Theme.px(104));
+        add(step);
+
+        add(label("تسجيل فني", Theme.medium(12), Theme.MUTED, 1275, 101, 54, 18, JLabel.RIGHT));
+        add(label("‹", Theme.regular(14), new Color(0xB6BECC), 1256, 101, 12, 18, JLabel.CENTER));
+        add(label("الملف الشخصي", Theme.medium(12), Theme.INK, 1177, 101, 74, 18, JLabel.RIGHT));
+
+        /* ---- card 1: the two editable rows ---- */
+        add(label("الاسم", Theme.medium(14), Theme.MUTED, 1080, 288, 35, 24, JLabel.RIGHT));
+        name.setBounds(Theme.px(325), Theme.px(288), Theme.px(740), Theme.px(24));
+        add(name);
+
+        add(label("النبذة", Theme.medium(14), Theme.MUTED, 1080, 324, 35, 24, JLabel.RIGHT));
+        bio.setBounds(Theme.px(325), Theme.px(324), Theme.px(740), Theme.px(24));
+        add(bio);
+
+        /* ---- card 2: sample specialties and rating ---- */
+        add(label("التخصصات والتقييم", Theme.bold(20), Theme.INK, 920, 413, 195, 27, JLabel.RIGHT));
+
+        Pill rating = new Pill(SAMPLE_RATING, new Color(0xECFDF3), new Color(0x1F8A5B), 9999f, 12f, false);
+        rating.setBounds(Theme.px(325), Theme.px(412), Theme.px(215), Theme.px(28));
+        add(rating);
+
+        int[] chipW = {84, 176, 112};
+        int x = 1115;
+        for (int i = 0; i < SAMPLE_SPECIALTIES.length; i++) {
+            x -= chipW[i];
+            SpecialtyChip chip = new SpecialtyChip(SAMPLE_SPECIALTIES[i]);
+            chip.setBounds(Theme.px(x), Theme.px(456), Theme.px(chipW[i]), Theme.px(34));
+            add(chip);
+            x -= 12;
+        }
+
+        add(label(SAMPLE_JOBS, Theme.regular(14), Theme.MUTED, 325, 463, 260, 24, JLabel.LEFT));
+        add(label("التخصصات والتقييم بيانات تجريبية، من إطار الملف العام للفني في التصميم، للعرض بس.",
+                Theme.regular(11), Theme.MUTED, 325, 522, 790, 20, JLabel.LEFT));
+
+        FlatButton next = new FlatButton("حفظ وكمل", FlatButton.Variant.PRIMARY, Theme.R_CTRL, 15);
+        next.setBounds(Theme.px(300), Theme.px(595), Theme.px(128), Theme.px(48));
+        next.addActionListener(e -> actions.next(name.getText().trim(), bio.getText().trim()));
+        add(next);
+
+        FlatButton back = new FlatButton("رجوع", FlatButton.Variant.SECONDARY, Theme.R_CTRL, 15);
+        back.setBounds(Theme.px(1060), Theme.px(595), Theme.px(80), Theme.px(48));
+        back.addActionListener(e -> actions.back());
+        add(back);
+
+        add(label("الاسم والنبذة بس هما اللي بيتعدلوا في الموك، ومفيش حفظ على السيرفر.",
+                Theme.regular(12), Theme.MUTED, 300, 662, 840, 20, JLabel.RIGHT));
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        card(g2, 263, 110);
+        card(g2, 390, 170);
+        g2.dispose();
+    }
+
+    private static void card(Graphics2D g2, int y, int h) {
+        Ui.roundRect(g2, Theme.SURFACE, Theme.px(300), Theme.px(y), Theme.px(840), Theme.px(h), Theme.fx(12));
+        Ui.roundBorder(g2, Theme.LINE, Math.max(1f, Theme.fx(1)), Theme.px(300), Theme.px(y),
+                Theme.px(840), Theme.px(h), Theme.fx(12));
+    }
+
+    /* ---- small accessors used by the headless checks ---- */
+
+    public String nameValue() { return name.getText(); }
+
+    public String bioValue() { return bio.getText(); }
+
+    public String ratingLine() { return SAMPLE_RATING; }
+
+    public String[] specialties() { return SAMPLE_SPECIALTIES.clone(); }
+
+    private static JTextField field(String value) {
+        JTextField f = new JTextField(value);
+        f.setFont(Theme.regular(16));
+        f.setForeground(Theme.INK);
+        f.setOpaque(false);
+        f.setBorder(javax.swing.BorderFactory.createEmptyBorder());
+        f.setMargin(new Insets(0, 0, 0, 0));
+        f.setHorizontalAlignment(JTextField.RIGHT);
+        f.setComponentOrientation(java.awt.ComponentOrientation.RIGHT_TO_LEFT);
+        return f;
+    }
+
+    private JLabel label(String text, Font f, Color c, int x, int y, int w, int h, int align) {
+        JLabel l = new JLabel(text);
+        l.setFont(f);
+        l.setForeground(c);
+        l.setHorizontalAlignment(align);
+        // slack so a hair of metric drift at a scaled window never clips the text;
+        // the alignment anchor keeps the words where the design puts them
+        int pad = 20;
+        int lx = align == JLabel.RIGHT ? x - pad : (align == JLabel.CENTER ? x - pad / 2 : x);
+        l.setBounds(Theme.px(lx), Theme.px(y), Theme.px(w + pad), Theme.px(h));
+        return l;
+    }
+
+    /** Outlined specialty chip, same shape language as the design's list rows. */
+    private static class SpecialtyChip extends JLabel {
+        SpecialtyChip(String text) {
+            super(text, JLabel.CENTER);
+            setFont(Theme.medium(14));
+            setForeground(Theme.INK);
+            setOpaque(false);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(Theme.PAGE);
+            g2.fillRoundRect(0, 0, getWidth(), getHeight(), Theme.px(16), Theme.px(16));
+            g2.setColor(Theme.LINE);
+            g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, Theme.px(16), Theme.px(16));
+            g2.dispose();
+            super.paintComponent(g);
+        }
+    }
+}
