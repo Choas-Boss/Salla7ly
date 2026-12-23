@@ -71,6 +71,15 @@ public class Shot {
         badProfile.submit();
         save(App.compose(badProfile, "account", false, s -> { }),
                 args.length > 7 ? args[7] : "shot-profile-error.png");
+
+        // the documents step after a submit with nothing picked
+        DocumentsScreen emptyDocs = new DocumentsScreen(new DocumentsScreen.Actions() {
+            public void next() { }
+            public void back() { }
+        });
+        emptyDocs.submit();
+        save(App.compose(emptyDocs, "account", false, s -> { }),
+                args.length > 8 ? args[8] : "shot-documents-error.png");
     }
 
     private static void save(JPanel page, String path) throws Exception {
