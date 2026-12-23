@@ -5,6 +5,7 @@ import sal7ly.ui.screens.DashboardScreen;
 import sal7ly.ui.screens.DocumentsScreen;
 import sal7ly.ui.screens.ProfileScreen;
 import sal7ly.ui.screens.QuoteScreen;
+import sal7ly.ui.screens.RequestDetailsScreen;
 
 import javax.imageio.ImageIO;
 import javax.swing.JPanel;
@@ -29,6 +30,12 @@ public class Shot {
 
         JPanel quote = App.compose(new QuoteScreen(false, "تسريب مياه تحت حوض المطبخ", () -> { }), "incoming", false, s -> { });
         JPanel emergency = App.compose(new QuoteScreen(true, "تسريب مياه شديد من محبس الغسالة", () -> { }), "incoming", false, s -> { });
+        JPanel details = App.compose(new RequestDetailsScreen(true, "تسريب مياه شديد من محبس الغسالة",
+                new RequestDetailsScreen.Actions() {
+                    public void sendOffer(boolean emergency, String title) { }
+                    public void decline(String title) { }
+                }), "incoming", false, s -> { });
+
         JPanel profile = App.compose(new ProfileScreen(new ProfileScreen.Actions() {
             public void next(String n, String b) { }
             public void back() { }
@@ -52,6 +59,7 @@ public class Shot {
         picked.selectLocally(0, new File("national-id-front.pdf"));
         JPanel documentsPicked = App.compose(picked, "account", false, s -> { });
         save(documentsPicked, args.length > 5 ? args[5] : "shot-documents-picked.png");
+        save(details, args.length > 6 ? args[6] : "shot-details.png");
     }
 
     private static void save(JPanel page, String path) throws Exception {
@@ -68,3 +76,4 @@ public class Shot {
         System.out.println("saved " + path + " " + img.getWidth() + "x" + img.getHeight() + " font=" + Theme.familyName());
     }
 }
+

@@ -7,6 +7,7 @@ import sal7ly.ui.screens.DashboardScreen;
 import sal7ly.ui.screens.DocumentsScreen;
 import sal7ly.ui.screens.ProfileScreen;
 import sal7ly.ui.screens.QuoteScreen;
+import sal7ly.ui.screens.RequestDetailsScreen;
 
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
@@ -28,11 +29,39 @@ public class App {
     private final JFrame frame = new JFrame("صلحلي | لوحة الفني");
     private final JPanel cards = new JPanel(new CardLayout());
     private JPanel current;
+    /** rebuilds the screen currently on show, so a window resize can re-lay it out */
+    private Runnable builder;
+    private final javax.swing.Timer resizeTimer;
 
     public App() {
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         frame.setContentPane(cards);
+        // the design is a fixed 1440x1024 canvas: when the window changes size the
+        // canvas is re-fitted instead of letting the bar and footer drift off it
+        resizeTimer = new javax.swing.Timer(150, e -> fitToWindow());
+        resizeTimer.setRepeats(false);
+        frame.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                resizeTimer.restart();
+            }
+        });
         showDashboard();
+    }
+
+    /** Fits the design canvas to the window and rebuilds the screen at that scale. */
+    private void fitToWindow() {
+        if (builder == null || !frame.isDisplayable()) {
+            return;
+        }
+        int w = Math.max(1, frame.getContentPane().getWidth());
+        int h = Math.max(1, frame.getContentPane().getHeight());
+        double fit = Math.min(1.0, Math.min(w / (double) Theme.WIDTH, h / (double) Theme.HEIGHT));
+        if (Math.abs(fit - Theme.scale()) < 0.005) {
+            return;
+        }
+        Theme.setScale(fit);
+        builder.run();
     }
 
     /** Builds a full page: the screen, with the top bar and footer over it. */
@@ -52,11 +81,24 @@ public class App {
         footer.setBounds(0, Theme.px(931), Theme.px(Theme.WIDTH), Theme.px(93));
         page.add(footer);
 
+        // the bar and the footer span the window; the bar places its own children
+        // against the edges, so a resize keeps both clusters where they belong
+        page.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                nav.setSize(page.getWidth(), nav.getHeight());
+                footer.setBounds(0, Math.max(0, page.getHeight() - footer.getHeight()),
+                        page.getWidth(), footer.getHeight());
+                // a window wider than the design keeps the canvas in the middle
+                screen.setLocation(Math.max(0, (page.getWidth() - screen.getWidth()) / 2), 0);
+            }
+        });
+
         page.setPreferredSize(new Dimension(Theme.px(Theme.WIDTH), Theme.px(Theme.HEIGHT)));
         return page;
     }
 
-    private void show(JPanel screen, String activeSection, boolean onboarding) {
+    private void show(JPanel screen, String activeSection, boolean onboarding, Runnable rebuild) {
         JPanel page = compose(screen, activeSection, onboarding, this::onNavigate);
         if (current != null) {
             cards.remove(current);
@@ -65,7 +107,12 @@ public class App {
         cards.add(page, "page");
         cards.revalidate();
         cards.repaint();
-        frame.pack();
+        // pack only before the window is on screen: after that the size belongs to
+        // whoever is dragging it, and the canvas fits itself to whatever they pick
+        if (!frame.isDisplayable()) {
+            frame.pack();
+        }
+        builder = rebuild;
     }
 
     /* ---------------- screens ---------------- */
@@ -77,22 +124,26 @@ public class App {
             }
 
             public void openRequest(String requestTitle) {
-                Object[] options = {"ابعت عرض سعر", "إغلاق"};
-                int pick = JOptionPane.showOptionDialog(frame,
-                        requestTitle + "\n\nسباكة · مدينة السادات · 1.8 كم\n"
-                                + "في تنقيط مياه مستمر من خرطوم الصرف تحت حوض المطبخ.\n\n"
-                                + "شاشة تفاصيل الطلب الكاملة لسه مش في الفيجما، فالملخص ده اللي موجود.",
-                        "تفاصيل الطلب", JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE,
-                        null, options, options[0]);
-                if (pick == 0) {
-                    showQuote(false, requestTitle);
-                }
+                showRequestDetails(false, requestTitle);
             }
-        }), "incoming", false);
+        }), "incoming", false, this::showDashboard);
     }
 
     private void showQuote(boolean emergency, String requestTitle) {
-        show(new QuoteScreen(emergency, requestTitle, this::showDashboard), "incoming", false);
+        show(new QuoteScreen(emergency, requestTitle, this::showDashboard), "incoming", false,
+                () -> showQuote(emergency, requestTitle));
+    }
+
+    private void showRequestDetails(boolean emergency, String requestTitle) {
+        show(new RequestDetailsScreen(emergency, requestTitle, new RequestDetailsScreen.Actions() {
+            public void sendOffer(boolean isEmergency, String title) {
+                showQuote(isEmergency, title);
+            }
+
+            public void decline(String title) {
+                showDashboard();
+            }
+        }), "incoming", false, () -> showRequestDetails(emergency, requestTitle));
     }
 
     private void showProfile() {
@@ -109,7 +160,7 @@ public class App {
             public void back() {
                 showDashboard();
             }
-        }), "account", false);
+        }), "account", false, this::showProfile);
     }
 
     private void showDocuments() {
@@ -125,7 +176,7 @@ public class App {
             public void back() {
                 showProfile();
             }
-        }), "account", false);
+        }), "account", false, this::showDocuments);
     }
 
     private void onNavigate(String section) {
@@ -179,3 +230,4 @@ public class App {
         });
     }
 }
+
