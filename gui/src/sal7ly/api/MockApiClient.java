@@ -48,4 +48,34 @@ public class MockApiClient implements ApiClient {
         delay();
         if (rating < 1 || rating > 5) throw new ApiException("اختاري تقييم من 1 لـ 5");
     }
+    public List<OfferDto> getOffers(int requestId) throws ApiException {
+    delay();
+
+    List<OfferDto> offers = new ArrayList<>();
+
+    if (requestId == 1) {
+        offers.add(new OfferDto(
+                1, 1, 101, "أحمد محمد",
+                4.8, new java.math.BigDecimal("250"),
+                2, "هصلح التسريب وأراجع الوصلات",
+                "Pending", "2026-12-23"
+        ));
+
+        offers.add(new OfferDto(
+                2, 1, 102, "محمد علي",
+                4.5, new java.math.BigDecimal("200"),
+                3, "صيانة كاملة للحوض",
+                "Pending", "2026-12-23"
+        ));
+
+        offers.add(new OfferDto(
+                3, 1, 103, "محمود حسن",
+                4.9, new java.math.BigDecimal("300"),
+                1, "إصلاح سريع للتسريب",
+                "Pending", "2026-12-23"
+        ));
+    }
+
+    return offers;
+}
 }

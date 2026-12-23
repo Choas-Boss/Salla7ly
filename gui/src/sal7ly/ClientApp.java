@@ -2,9 +2,12 @@ package sal7ly;
 
 import sal7ly.api.ApiClient;
 import sal7ly.api.MockApiClient;
+import sal7ly.api.RequestDto;
 import sal7ly.api.Session;
+import sal7ly.api.TokenStore;
 import sal7ly.ui.Theme;
 import sal7ly.ui.screens.AuthScreen;
+import sal7ly.ui.screens.RequestsScreen;
 import sal7ly.ui.screens.TypeScreen;
 import sal7ly.util.ErrorHandler;
 
@@ -17,6 +20,10 @@ import javax.swing.UIManager;
 import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.awt.Toolkit;
+
+import sal7ly.api.OfferDto;
+import sal7ly.ui.screens.OfferCompareScreen;
+import java.util.List;
 
 /**
  * Client entry point: sign in / sign up with a phone number and a 6 digit code.
@@ -33,6 +40,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
     private final JFrame frame = new JFrame("صلحلي");
     private final JPanel cards = new JPanel(new java.awt.GridBagLayout());   // keeps the page centred
     private java.util.function.Supplier<JPanel> factory;                      // builds the current screen at the current scale
+    private String section = "account";                                       // which top bar item is highlighted
     private final javax.swing.Timer resizeTimer = new javax.swing.Timer(200, null);
 
     private String role = "Client";
@@ -55,12 +63,17 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
     }
 
     private void show(java.util.function.Supplier<JPanel> screen) {
+        show(screen, "account");
+    }
+
+    private void show(java.util.function.Supplier<JPanel> screen, String activeSection) {
         factory = screen;
+        section = activeSection;
         render();
     }
 
     private void render() {
-        JPanel page = App.compose(factory.get(), "account", true, s -> { });
+        JPanel page = App.compose(factory.get(), section, true, this::onNavigate);
         cards.removeAll();
         cards.add(page);              // GridBagLayout centres it
         cards.revalidate();
@@ -134,10 +147,107 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
     }
 
     private void onLoggedIn(Session s) {
-        // the client dashboard (طلباتي) plugs in here next
-        JOptionPane.showMessageDialog(frame, "دخلتي كـ " + s.fullName + " (" + s.role + ")",
-                "تم تسجيل الدخول", JOptionPane.INFORMATION_MESSAGE);
-        goLogin();
+        loadRequests();
+    }
+
+    /* ---------------- طلباتي ---------------- */
+
+    private final RequestsScreen.Actions requestActions =
+        new RequestsScreen.Actions() {
+
+    public void newRequest() {
+        later("طلب صيانة جديد (4 خطوات)", "هدى");
+    }
+
+    public void openOffers(RequestDto r) {
+
+        new SwingWorker<List<OfferDto>, Void>() {
+
+            @Override
+            protected List<OfferDto> doInBackground() throws Exception {
+                return api.getOffers(r.id);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    List<OfferDto> offers = get();
+
+                    show(() -> new OfferCompareScreen(
+                            offers,
+                            new OfferCompareScreen.Actions() {
+
+                                @Override
+                                public void openOffer(OfferDto offer) {
+                                    later("تفاصيل العرض", " الفريق");
+                                }
+
+                                @Override
+                                public void back() {
+                                    loadRequests();
+                                }
+                            }
+                    ), "orders");
+
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(
+                            frame,
+                            ErrorHandler.messageOf(ex),
+                            "خطأ",
+                            JOptionPane.ERROR_MESSAGE
+                    );
+                }
+            }
+
+        }.execute();
+    }
+
+    public void trackRequest(RequestDto r) {
+        later("تتبع الطلب", "بسمله");
+    }
+
+    public void retry() {
+        loadRequests();
+    }
+};
+
+    private void loadRequests() {
+        show(() -> RequestsScreen.loading(), "orders");
+        new SwingWorker<java.util.List<RequestDto>, Void>() {
+            @Override protected java.util.List<RequestDto> doInBackground() throws Exception {
+                return api.getMyRequests();
+            }
+            @Override protected void done() {
+                try {
+                    final java.util.List<RequestDto> list = get();
+                    show(() -> new RequestsScreen(list, requestActions), "orders");
+                } catch (Exception ex) {
+                    final String msg = ErrorHandler.messageOf(ex);
+                    show(() -> RequestsScreen.error(msg, requestActions), "orders");
+                }
+            }
+        }.execute();
+    }
+
+    private void onNavigate(String key) {
+        if (TokenStore.get() == null) return;              // not signed in yet
+        if ("orders".equals(key)) {
+            loadRequests();
+        } else if ("account".equals(key)) {
+            int pick = JOptionPane.showConfirmDialog(frame, "تسجيل الخروج؟", "حسابي",
+                    JOptionPane.YES_NO_OPTION);
+            if (pick == JOptionPane.YES_OPTION) {
+                TokenStore.clear();
+                goLogin();
+            }
+        } else {
+            later("الصفحة دي", "باقي الفريق");
+        }
+    }
+
+    private void later(String what, String owner) {
+        JOptionPane.showMessageDialog(frame, what + " شاشة " + owner + " في الخطة،\nوهتتوصل هنا لما تجهز.",
+                "قريباً", JOptionPane.INFORMATION_MESSAGE);
     }
 
     public static void main(String[] args) {
