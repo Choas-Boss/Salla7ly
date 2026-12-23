@@ -1,0 +1,10 @@
+# Java compiled files
+*.class
+bin/
+
+# Maven
+target/
+
+# IDE
+.vscode/
+.idea/
