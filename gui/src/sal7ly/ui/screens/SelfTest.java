@@ -83,9 +83,12 @@ public class SelfTest {
         // ---- request details: the two moves the screen offers ----
         final boolean[] offer = {false};
         final boolean[] declined = {false};
+        final boolean[] asked = {false};
+        final boolean[] confirmAnswer = {false};
         RequestDetailsScreen request = new RequestDetailsScreen(true, RequestDetailsScreen.TITLE,
                 new RequestDetailsScreen.Actions() {
                     public void sendOffer(boolean isEmergency, String title) { offer[0] = true; }
+                    public boolean confirmDecline(String title) { asked[0] = true; return confirmAnswer[0]; }
                     public void decline(String title) { declined[0] = true; }
                 });
         check("details screen builds with " + request.getComponentCount() + " components",
@@ -93,7 +96,11 @@ public class SelfTest {
         clickButton(request, "ابعت عرضك");
         check("details sends the technician to the quote", offer[0]);
         clickButton(request, "رفض الطلب");
-        check("details can decline back to the dashboard", declined[0]);
+        check("decline asks before it declines", asked[0]);
+        check("a decline the technician backs out of does nothing", !declined[0]);
+        confirmAnswer[0] = true;
+        clickButton(request, "رفض الطلب");
+        check("details can decline back to the dashboard once confirmed", declined[0]);
 
         // ---- brand asset ships with the app, no network ----
         check("logo artwork is available locally", sal7ly.ui.components.Logo.available());
@@ -126,4 +133,3 @@ public class SelfTest {
         }
     }
 }
-

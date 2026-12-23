@@ -34,6 +34,13 @@ public class RequestDetailsScreen extends JPanel {
     public interface Actions {
         void sendOffer(boolean emergency, String requestTitle);
 
+        /**
+         * Asks the technician to confirm the decline and answers true only when
+         * they do. Declining is not undoable on this screen, so the question is
+         * asked before anything happens.
+         */
+        boolean confirmDecline(String requestTitle);
+
         void decline(String requestTitle);
     }
 
@@ -154,7 +161,11 @@ public class RequestDetailsScreen extends JPanel {
 
         FlatButton decline = new FlatButton("رفض الطلب", FlatButton.Variant.SECONDARY, Theme.R_CTRL, 16);
         decline.setBounds(Theme.px(136), Theme.px(818), Theme.px(336), Theme.px(52));
-        decline.addActionListener(e -> actions.decline(requestTitle));
+        decline.addActionListener(e -> {
+            if (actions.confirmDecline(requestTitle)) {
+                actions.decline(requestTitle);
+            }
+        });
         add(decline);
 
         add(label("الرفض مش بيأثر على تقييمك.",
