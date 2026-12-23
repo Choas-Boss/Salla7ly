@@ -86,16 +86,21 @@ public class SelfTest {
         check("the error line is gone once the name is good", form.errorText().isEmpty());
 
         // ---- documents: picking a file must not touch the design's status ----
+        final boolean[] advanced = {false};
         DocumentsScreen docs = new DocumentsScreen(new DocumentsScreen.Actions() {
-            public void next() { }
+            public void next() { advanced[0] = true; }
             public void back() { }
         });
         String before = docs.statusText(0);
         check("no local marker before a pick", !docs.localShown(0));
+        check("documents step refuses to continue with nothing picked",
+                !docs.submit() && !docs.errorText().isEmpty());
+        check("nothing moves on with no document", !advanced[0]);
         docs.selectLocally(0, new java.io.File("national-id-front.pdf"));
         check("local pick is recorded", docs.localShown(0) && "national-id-front.pdf".equals(docs.fileNameText(0)));
         check("local pick says it is not uploaded", docs.localText(0).equals(DocumentsScreen.LOCAL_LABEL));
         check("sample status is unchanged by the pick", before.equals(docs.statusText(0)));
+        check("with a document picked the step continues", docs.submit() && advanced[0] && docs.errorText().isEmpty());
 
         // ---- request details: the two moves the screen offers ----
         final boolean[] offer = {false};
