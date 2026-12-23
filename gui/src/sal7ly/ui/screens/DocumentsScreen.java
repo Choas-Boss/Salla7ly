@@ -43,8 +43,11 @@ public class DocumentsScreen extends JPanel {
     private final StatusChip[] chips = new StatusChip[3];
     private final StatusChip[] local = new StatusChip[3];
     private final JLabel[] files = new JLabel[3];
+    private final Actions actions;
+    private final JLabel error;
 
     public DocumentsScreen(Actions actions) {
+        this.actions = actions;
         setLayout(null);
         setOpaque(false);
 
@@ -93,7 +96,7 @@ public class DocumentsScreen extends JPanel {
 
         FlatButton next = new FlatButton("حفظ وكمل", FlatButton.Variant.PRIMARY, Theme.R_CTRL, 15);
         next.setBounds(Theme.px(300), Theme.px(470), Theme.px(128), Theme.px(48));
-        next.addActionListener(e -> actions.next());
+        next.addActionListener(e -> submit());
         add(next);
 
         FlatButton back = new FlatButton("رجوع", FlatButton.Variant.SECONDARY, Theme.R_CTRL, 15);
@@ -104,6 +107,42 @@ public class DocumentsScreen extends JPanel {
         add(label("الحالة اللي جنب كل مستند دي بيانات من التصميم. الملف اللي بتختاره بيتسجل على الجهاز بس،"
                         + " مش بيترفع ومش بيغيّر الحالة.",
                 Theme.regular(12), Theme.MUTED, 300, 540, 840, 20, JLabel.RIGHT));
+
+        // above the two buttons: empty until the step is submitted with nothing picked
+        error = label("", Theme.regular(12), Theme.EMERGENCY, 300, 436, 840, 20, JLabel.RIGHT);
+        error.setVisible(false);
+        add(error);
+    }
+
+    /** null when the step can be saved, otherwise the line to show above the buttons. */
+    public String validationError() {
+        for (int i = 0; i < local.length; i++) {
+            if (local[i].isVisible()) {
+                return null;
+            }
+        }
+        return "لازم تختار ملف واحد على الأقل قبل ما تكمّل.";
+    }
+
+    /**
+     * Runs the step: with no document picked it stays here and says why, with at
+     * least one picked it hands over to the app. True when it moved on.
+     */
+    public boolean submit() {
+        String problem = validationError();
+        if (problem != null) {
+            error.setText(problem);
+            error.setVisible(true);
+            return false;
+        }
+        error.setVisible(false);
+        actions.next();
+        return true;
+    }
+
+    /** The line currently shown above the buttons, empty when there is none. */
+    public String errorText() {
+        return error.isVisible() ? error.getText() : "";
     }
 
     private void choose(int idx) {
@@ -123,6 +162,7 @@ public class DocumentsScreen extends JPanel {
         files[idx].setText(f.getName());
         local[idx].setVisible(true);
         local[idx].repaint();
+        error.setVisible(false);
     }
 
     /* ---- accessors used by the headless checks ---- */
