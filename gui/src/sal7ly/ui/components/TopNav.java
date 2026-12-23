@@ -41,6 +41,15 @@ public class TopNav extends JPanel {
 
     private final String active;
     private final Listener listener;
+    private final boolean onboarding;
+
+    /* children kept so the bar can be placed again whenever the window width changes */
+    private RoundPanel userChip;
+    private BellButton bell;
+    private RoundPanel cityChip;
+    private Logo logo;
+    private final java.util.List<NavButton> sections = new java.util.ArrayList<NavButton>();
+    private final java.util.List<int[]> sectionSlots = new java.util.ArrayList<int[]>();
 
     public TopNav(String active, Listener listener) {
         this(active, false, listener);
@@ -54,52 +63,86 @@ public class TopNav extends JPanel {
         setOpaque(false);
         setPreferredSize(new Dimension(0, Theme.px(69)));
 
+        this.onboarding = onboarding;
+
         // signed-in user
-        RoundPanel chip = new RoundPanel(null, Theme.LINE, Theme.R_CTRL);
-        chip.setBounds(Theme.px(112), Theme.px(20), Theme.px(onboarding ? 83 : 119), Theme.px(28));
+        userChip = new RoundPanel(null, Theme.LINE, Theme.R_CTRL);
         JLabel name = new JLabel(onboarding ? "سارة محمود" : "م. أحمد عبد الرحمن");
         name.setFont(Theme.medium(12));
         name.setForeground(Theme.INK);
         name.setHorizontalAlignment(JLabel.CENTER);
-        name.setBounds(0, 0, chip.getWidth(), chip.getHeight());
-        chip.add(name);
-        add(chip);
+        name.setBounds(0, 0, Theme.px(onboarding ? 83 : 119), Theme.px(28));
+        userChip.add(name);
+        add(userChip);
 
         // bell + count
-        BellButton bell = new BellButton();
-        bell.setBounds(Theme.px(onboarding ? 207 : 243), Theme.px(12), Theme.px(44), Theme.px(44));
+        bell = new BellButton();
         add(bell);
 
         if (onboarding) {
-            RoundPanel city = new RoundPanel(Theme.PAGE, Theme.LINE, 14);
-            city.setBounds(Theme.px(1067), Theme.px(20), Theme.px(134), Theme.px(28));
+            cityChip = new RoundPanel(Theme.PAGE, Theme.LINE, 14);
             JLabel cityLabel = new JLabel("مدينة السادات");
             cityLabel.setFont(Theme.medium(12));
             cityLabel.setForeground(Theme.INK);
             cityLabel.setHorizontalAlignment(JLabel.CENTER);
-            cityLabel.setBounds(0, 0, city.getWidth(), city.getHeight());
-            city.add(cityLabel);
-            add(city);
+            cityLabel.setBounds(0, 0, Theme.px(134), Theme.px(28));
+            cityChip.add(cityLabel);
+            add(cityChip);
         }
 
         // sections
         for (String[] s : (onboarding ? ONBOARDING_SECTIONS : SECTIONS)) {
             final String key = s[0];
             NavButton b = new NavButton(s[1], key.equals(active));
-            b.setBounds(Theme.px(Integer.parseInt(s[2])), Theme.px(14),
-                    Theme.px(Integer.parseInt(s[3])), Theme.px(39));
             b.addActionListener(e -> {
                 if (listener != null) {
                     listener.onNavigate(key);
                 }
             });
+            sections.add(b);
+            sectionSlots.add(new int[]{Integer.parseInt(s[2]), Integer.parseInt(s[3])});
             add(b);
         }
 
         // wordmark artwork, in the design's logo slot (Artwork 75x24 at 1230,22)
-        Logo logo = new Logo();
-        logo.setBounds(Theme.px(1230), Theme.px(22), Theme.px(75), Theme.px(24));
+        logo = new Logo();
         add(logo);
+
+        // the bar follows the window: place the children again on every width change
+        addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                layoutChildren();
+            }
+        });
+        layoutChildren();
+    }
+
+    @Override
+    public void doLayout() {
+        layoutChildren();
+    }
+
+    /**
+     * The bar keeps the design's left cluster against the left edge and its
+     * right cluster (sections + wordmark) against the right edge, so it stays
+     * correct at any window width instead of drifting off a 1440px canvas.
+     */
+    private void layoutChildren() {
+        int w = getWidth() > 0 ? getWidth() : Theme.px(Theme.WIDTH);
+
+        userChip.setBounds(Theme.px(112), Theme.px(20), Theme.px(onboarding ? 83 : 119), Theme.px(28));
+        bell.setBounds(Theme.px(243), Theme.px(12), Theme.px(44), Theme.px(44));
+        if (cityChip != null) {
+            cityChip.setBounds(w - Theme.px(239) - Theme.px(134), Theme.px(20), Theme.px(134), Theme.px(28));
+        }
+        logo.setBounds(w - Theme.px(135) - Theme.px(75), Theme.px(22), Theme.px(75), Theme.px(24));
+        for (int i = 0; i < sections.size(); i++) {
+            int[] slot = sectionSlots.get(i);
+            int fromRight = Theme.WIDTH - (slot[0] + slot[1]);
+            sections.get(i).setBounds(w - Theme.px(fromRight) - Theme.px(slot[1]), Theme.px(14),
+                    Theme.px(slot[1]), Theme.px(39));
+        }
     }
 
     @Override
@@ -176,3 +219,4 @@ public class TopNav extends JPanel {
         }
     }
 }
+
