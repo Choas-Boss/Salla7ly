@@ -1,15 +1,15 @@
 namespace FixItForMe.Contracts.Reviews;
 
 public record CreateReviewRequest(
-    int RequestId,
+    long RequestId,
     int Rating,
     string? Comment
 );
 
 public record ReviewDto(
-    int Id,
-    int RequestId,
+    long Id,
+    long RequestId,
     int Rating,
     string? Comment,
-    DateTime CreatedAt
+    DateTimeOffset CreatedAt
 );

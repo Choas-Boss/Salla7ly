@@ -15,6 +15,7 @@ public class Review
 
     public int Rating { get; set; }          // From 1 to 5 
     public string? Comment { get; set; }
+    public bool IsHidden { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
