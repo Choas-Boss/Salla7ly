@@ -61,6 +61,16 @@ public class Shot {
         JPanel documentsPicked = App.compose(picked, "account", false, s -> { });
         save(documentsPicked, args.length > 5 ? args[5] : "shot-documents-picked.png");
         save(details, args.length > 6 ? args[6] : "shot-details.png");
+
+        // the profile step after a refused name, so the error line can be checked
+        ProfileScreen badProfile = new ProfileScreen(new ProfileScreen.Actions() {
+            public void next(String n, String b) { }
+            public void back() { }
+        });
+        badProfile.setValues("", "");
+        badProfile.submit();
+        save(App.compose(badProfile, "account", false, s -> { }),
+                args.length > 7 ? args[7] : "shot-profile-error.png");
     }
 
     private static void save(JPanel page, String path) throws Exception {
