@@ -33,6 +33,7 @@ public class Shot {
         JPanel details = App.compose(new RequestDetailsScreen(true, "تسريب مياه شديد من محبس الغسالة",
                 new RequestDetailsScreen.Actions() {
                     public void sendOffer(boolean emergency, String title) { }
+                    public boolean confirmDecline(String title) { return true; }
                     public void decline(String title) { }
                 }), "incoming", false, s -> { });
 
@@ -76,4 +77,3 @@ public class Shot {
         System.out.println("saved " + path + " " + img.getWidth() + "x" + img.getHeight() + " font=" + Theme.familyName());
     }
 }
-

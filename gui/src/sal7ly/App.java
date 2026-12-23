@@ -140,6 +140,18 @@ public class App {
                 showQuote(isEmergency, title);
             }
 
+            public boolean confirmDecline(String title) {
+                // the last word belongs to the technician: a decline takes the
+                // request off the list, so it is asked, not assumed
+                Object[] options = {"أيوه، ارفض الطلب", "لأ، رجوع"};
+                int choice = JOptionPane.showOptionDialog(frame,
+                        "متأكد إنك عايز ترفض «" + title + "»؟\n"
+                                + "الطلب هيتشال من قايمة الطلبات الواردة، والرفض مش بيأثر على تقييمك.",
+                        "تأكيد رفض الطلب", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE,
+                        null, options, options[1]);
+                return choice == 0;
+            }
+
             public void decline(String title) {
                 showDashboard();
             }
@@ -230,4 +242,3 @@ public class App {
         });
     }
 }
-
