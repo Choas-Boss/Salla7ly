@@ -68,6 +68,23 @@ public class SelfTest {
         check("profile carries a sample rating", profile.ratingLine().contains("4.9") && profile.ratingLine().contains("تقييم"));
         check("profile lists " + profile.specialties().length + " sample specialties", profile.specialties().length == 3);
 
+        // ---- profile: the step validates the name and hands on what was typed ----
+        final boolean[] saved = {false};
+        final String[] savedName = {""};
+        ProfileScreen form = new ProfileScreen(new ProfileScreen.Actions() {
+            public void next(String n, String b) { saved[0] = true; savedName[0] = n; }
+            public void back() { }
+        }, "منى إبراهيم", "سباكة وصيانة");
+        check("the step opens with the values the app holds", "منى إبراهيم".equals(form.nameValue()));
+        form.setValues("   ", "");
+        check("an empty name is refused with a reason", !form.submit() && !form.errorText().isEmpty());
+        check("nothing is saved with an empty name", !saved[0]);
+        form.setValues("أح", "");
+        check("a two-letter name is refused", !form.submit());
+        form.setValues("  منى إبراهيم  ", "سباكة");
+        check("a real name goes on, trimmed", form.submit() && saved[0] && "منى إبراهيم".equals(savedName[0]));
+        check("the error line is gone once the name is good", form.errorText().isEmpty());
+
         // ---- documents: picking a file must not touch the design's status ----
         DocumentsScreen docs = new DocumentsScreen(new DocumentsScreen.Actions() {
             public void next() { }
