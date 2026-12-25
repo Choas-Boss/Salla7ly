@@ -1,177 +1,580 @@
 package sal7ly;
 
+import sal7ly.api.ApiClient;
+import sal7ly.api.TokenStore;
+import sal7ly.model.Models.*;
 import sal7ly.ui.Theme;
 import sal7ly.ui.components.Footer;
 import sal7ly.ui.components.TopNav;
+import sal7ly.ui.screens.AuthScreen;
 import sal7ly.ui.screens.DashboardScreen;
 import sal7ly.ui.screens.DocumentsScreen;
 import sal7ly.ui.screens.ProfileScreen;
-import sal7ly.ui.screens.QuoteScreen;
+import sal7ly.ui.screens.TypeScreen;
+import sal7ly.util.ErrorHandler;
 
 import javax.swing.JFrame;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
 import javax.swing.UIManager;
-import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.awt.Toolkit;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
-/**
- * Sal7ly desktop client - technician area (mock).
- *
- * Run:  java -cp out sal7ly.App
- * Screens are built from the Figma file; there is no API call anywhere.
- */
-public class App {
+/** Technician application. Existing screens are now driven by the real API. */
+public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
+    private static final String API_BASE_URL = System.getProperty(
+            "sal7ly.api.baseUrl", "http://localhost:5159");
+
+    private final ApiClient api = new ApiClient(API_BASE_URL);
     private final JFrame frame = new JFrame("صلحلي | لوحة الفني");
-    private final JPanel cards = new JPanel(new CardLayout());
+    private final JPanel cards = new JPanel(new java.awt.CardLayout());
     private JPanel current;
+    private String pendingPhone = "";
+    private String accountRole = "Technician";
+    private long technicianId;
 
     public App() {
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        frame.setMinimumSize(new Dimension(900, 650));
         frame.setContentPane(cards);
-        showDashboard();
+        showLogin();
     }
 
-    /** Builds a full page: the screen, with the top bar and footer over it. */
-    public static JPanel compose(JPanel screen, String activeSection, boolean onboarding, TopNav.Listener listener) {
+    /** Existing shared page compositor; no new screen is created. */
+    public static JPanel compose(JPanel screen, String activeSection, boolean onboarding,
+                                 TopNav.Listener listener) {
         JPanel page = new JPanel(null);
         page.setBackground(Theme.PAGE);
-        // added first so it paints above the bar and footer; it only draws the
-        // surfaces inside the content area, so nothing overlaps them
         screen.setBounds(0, 0, Theme.px(Theme.WIDTH), Theme.px(Theme.HEIGHT));
         page.add(screen);
-
         TopNav nav = new TopNav(activeSection, onboarding, listener);
         nav.setBounds(0, 0, Theme.px(Theme.WIDTH), Theme.px(69));
         page.add(nav);
-
         Footer footer = new Footer();
         footer.setBounds(0, Theme.px(931), Theme.px(Theme.WIDTH), Theme.px(93));
         page.add(footer);
-
         page.setPreferredSize(new Dimension(Theme.px(Theme.WIDTH), Theme.px(Theme.HEIGHT)));
         return page;
     }
 
     private void show(JPanel screen, String activeSection, boolean onboarding) {
         JPanel page = compose(screen, activeSection, onboarding, this::onNavigate);
-        if (current != null) {
-            cards.remove(current);
-        }
+        if (current != null) cards.remove(current);
         current = page;
         cards.add(page, "page");
         cards.revalidate();
         cards.repaint();
         frame.pack();
+        frame.setLocationRelativeTo(null);
     }
 
-    /* ---------------- screens ---------------- */
+    private void showLogin() {
+        show(new AuthScreen(AuthScreen.Mode.LOGIN, this, null, true), "account", true);
+    }
 
-    private void showDashboard() {
-        show(new DashboardScreen(new DashboardScreen.Actions() {
-            public void sendOffer(boolean emergency, String requestTitle) {
-                showQuote(emergency, requestTitle);
-            }
+    private void showSignup() {
+        show(new AuthScreen(AuthScreen.Mode.SIGNUP, this, null, true), "account", true);
+    }
 
-            public void openRequest(String requestTitle) {
-                Object[] options = {"ابعت عرض سعر", "إغلاق"};
-                int pick = JOptionPane.showOptionDialog(frame,
-                        requestTitle + "\n\nسباكة · مدينة السادات · 1.8 كم\n"
-                                + "في تنقيط مياه مستمر من خرطوم الصرف تحت حوض المطبخ.\n\n"
-                                + "شاشة تفاصيل الطلب الكاملة لسه مش في الفيجما، فالملخص ده اللي موجود.",
-                        "تفاصيل الطلب", JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE,
-                        null, options, options[0]);
-                if (pick == 0) {
-                    showQuote(false, requestTitle);
+    private void showVerifySignup() {
+        show(new AuthScreen(AuthScreen.Mode.VERIFY_SIGNUP, this, pendingPhone, true), "account", true);
+    }
+
+    private void showRecovery() {
+        show(new AuthScreen(AuthScreen.Mode.RECOVERY, this, null, true), "account", true);
+    }
+
+    private void showVerifyRecovery() {
+        show(new AuthScreen(AuthScreen.Mode.VERIFY_RECOVERY, this, pendingPhone, true), "account", true);
+    }
+
+    private interface Task<T> { T call() throws Exception; }
+    private interface Success<T> { void accept(T value); }
+
+    private <T> void runAuth(AuthScreen screen, Task<T> task, Success<T> success) {
+        new SwingWorker<T, Void>() {
+            @Override protected T doInBackground() throws Exception { return task.call(); }
+            @Override protected void done() {
+                try { success.accept(get()); }
+                catch (Exception ex) {
+                    screen.setBusy(false);
+                    screen.showError(ErrorHandler.messageOf(ex));
                 }
             }
-        }), "incoming", false);
+        }.execute();
     }
 
-    private void showQuote(boolean emergency, String requestTitle) {
-        show(new QuoteScreen(emergency, requestTitle, this::showDashboard), "incoming", false);
+    // ---------------- AuthScreen.Actions ----------------
+
+    @Override
+    public void login(AuthScreen from, String phone, String password) {
+        runAuth(from, () -> api.login(phone, password), auth -> acceptTechnicianSession(from, auth));
     }
+
+    private void acceptTechnicianSession(AuthScreen from, AuthResponse auth) {
+        if (auth == null || auth.user() == null) {
+            api.clearSession();
+            from.setBusy(false);
+            from.showError("بيانات الحساب غير مكتملة من السيرفر.");
+            return;
+        }
+        if (!"Technician".equals(auth.user().role())) {
+            api.clearSession();
+            from.setBusy(false);
+            from.showError("هذا التطبيق مخصص لحساب الفني فقط.");
+            return;
+        }
+        technicianId = auth.user().id();
+        loadDashboard();
+    }
+
+    @Override
+    public void submitSignup(AuthScreen from, String name, String phone, String email, String password) {
+        runAuth(from, () -> {
+            api.register(new RegisterRequest(name, phone, email, password, "Technician"));
+            return Boolean.TRUE;
+        }, ignored -> {
+            pendingPhone = phone;
+            showVerifySignup();
+        });
+    }
+
+    @Override
+    public void submitRecovery(AuthScreen from, String phone) {
+        runAuth(from, () -> {
+            api.resendOtp(new ResendOtpRequest(phone, "ResetPassword"));
+            return Boolean.TRUE;
+        }, ignored -> {
+            pendingPhone = phone;
+            showVerifyRecovery();
+        });
+    }
+
+    @Override
+    public void verifySignup(AuthScreen from, String code) {
+        runAuth(from, () -> api.verifyOtp(new VerifyOtpRequest(pendingPhone, code, "Register")),
+                auth -> acceptTechnicianSession(from, auth));
+    }
+
+    @Override
+    public void resetPassword(AuthScreen from, String code, String newPassword) {
+        runAuth(from, () -> {
+            api.resetPassword(new ResetPasswordRequest(pendingPhone, code, newPassword));
+            return Boolean.TRUE;
+        }, ignored -> {
+            JOptionPane.showMessageDialog(frame, "تم تغيير كلمة المرور. سجّل الدخول الآن.");
+            showLogin();
+        });
+    }
+
+    @Override
+    public void resendCode(AuthScreen from) {
+        String purpose = from.mode() == AuthScreen.Mode.VERIFY_SIGNUP ? "Register" : "ResetPassword";
+        from.setBusy(true);
+        new SwingWorker<Boolean, Void>() {
+            @Override protected Boolean doInBackground() {
+                api.resendOtp(new ResendOtpRequest(pendingPhone, purpose));
+                return Boolean.TRUE;
+            }
+            @Override protected void done() {
+                from.setBusy(false);
+                try { get(); JOptionPane.showMessageDialog(frame, "تم طلب إرسال كود جديد."); }
+                catch (Exception ex) { from.showError(ErrorHandler.messageOf(ex)); }
+            }
+        }.execute();
+    }
+
+    @Override public void goLogin() { showLogin(); }
+    @Override public void goAccountType() { show(new TypeScreen(this), "account", true); }
+    @Override public void goSignupForm() { showSignup(); }
+    @Override public void goRecovery() { showRecovery(); }
+
+    // ---------------- TypeScreen.Actions ----------------
+
+    @Override
+    public void chooseRole(String role) {
+        if (!"Technician".equals(role)) {
+            JOptionPane.showMessageDialog(frame,
+                    "حساب العميل يتم تشغيله من تطبيق العميل.", "نوع حساب مختلف", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        accountRole = role;
+        showSignup();
+    }
+
+    // ---------------- Technician dashboard ----------------
+
+    private void loadDashboard() {
+        show(new DashboardScreen(List.of(), dashboardActions()), "incoming", false);
+        new SwingWorker<PagedResult<OpenRequestFeedItemDto>, Void>() {
+            @Override protected PagedResult<OpenRequestFeedItemDto> doInBackground() {
+                return api.getTechnicianFeed(null, null, null, 1, 50);
+            }
+            @Override protected void done() {
+                try {
+                    PagedResult<OpenRequestFeedItemDto> result = get();
+                    List<OpenRequestFeedItemDto> items = result == null || result.items() == null
+                            ? List.of() : result.items();
+                    show(new DashboardScreen(items, dashboardActions()), "incoming", false);
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex),
+                            "تعذر تحميل الطلبات الواردة", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
+    }
+
+    private DashboardScreen.Actions dashboardActions() {
+        return new DashboardScreen.Actions() {
+            @Override public void sendOffer(boolean emergency, String requestTitle) {
+                showUnsupportedOffers();
+            }
+            @Override public void openRequest(String requestTitle) {
+                JOptionPane.showMessageDialog(frame, requestTitle,
+                        "طلب وارد", JOptionPane.INFORMATION_MESSAGE);
+            }
+            @Override public void openRequest(OpenRequestFeedItemDto request) {
+                String description = request.description() == null ? "" : request.description();
+                String message = "رقم الطلب: " + request.id()
+                        + "\nالعنوان: " + safe(request.title())
+                        + "\nالقسم: " + safe(request.categoryNameEn())
+                        + "\nالمدينة: " + safe(request.cityNameEn())
+                        + "\nطوارئ: " + (request.isEmergency() ? "نعم" : "لا")
+                        + "\nالوصف: " + description;
+                JOptionPane.showMessageDialog(frame, message, "تفاصيل الطلب الوارد", JOptionPane.INFORMATION_MESSAGE);
+            }
+        };
+    }
+
+    // ---------------- ProfileScreen ----------------
 
     private void showProfile() {
-        show(new ProfileScreen(new ProfileScreen.Actions() {
-            public void next(String name, String bio) {
-                if (name.isEmpty()) {
-                    JOptionPane.showMessageDialog(frame, "الاسم مطلوب قبل ما تكمّل.",
-                            "بيانات ناقصة", JOptionPane.WARNING_MESSAGE);
-                    return;
+        new SwingWorker<TechnicianProfile, Void>() {
+            @Override protected TechnicianProfile doInBackground() { return api.getTechnicianProfile(); }
+            @Override protected void done() {
+                try {
+                    TechnicianProfile profile = get();
+                    ProfileScreen.Actions actions = new ProfileScreen.Actions() {
+                        @Override public void next(String name, String bio) { }
+                        @Override public void back() { loadDashboard(); }
+                        @Override public void save(String bio, Integer yearsExperience, boolean acceptsEmergencies,
+                                                   List<Long> categoryIds, List<Long> cityIds) {
+                            saveProfile(bio, yearsExperience, acceptsEmergencies, categoryIds, cityIds);
+                        }
+                        @Override public void showReviews() { showTechnicianReviews(); }
+                    };
+                    show(new ProfileScreen(profile, actions), "account", false);
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex),
+                            "تعذر تحميل الملف الشخصي", JOptionPane.ERROR_MESSAGE);
                 }
-                showDocuments();
             }
-
-            public void back() {
-                showDashboard();
-            }
-        }), "account", false);
+        }.execute();
     }
+
+    private void showTechnicianReviews() {
+        new SwingWorker<PagedResult<ReviewDto>, Void>() {
+            @Override protected PagedResult<ReviewDto> doInBackground() {
+                return api.getTechnicianReviews(technicianId, 1, 100);
+            }
+            @Override protected void done() {
+                try {
+                    PagedResult<ReviewDto> result = get();
+                    StringBuilder message = new StringBuilder();
+                    if (result == null || result.items() == null || result.items().isEmpty()) {
+                        message.append("لا توجد تقييمات حتى الآن.");
+                    } else {
+                        for (ReviewDto review : result.items()) {
+                            message.append("★ ").append(review.rating()).append(" / 5")
+                                    .append("\n").append(review.comment() == null ? "" : review.comment())
+                                    .append("\n").append(review.createdAt()).append("\n\n");
+                        }
+                    }
+                    JTextArea area = new JTextArea(message.toString(), 14, 42);
+                    area.setEditable(false);
+                    area.setLineWrap(true);
+                    area.setWrapStyleWord(true);
+                    JOptionPane.showMessageDialog(frame, new javax.swing.JScrollPane(area),
+                            "تقييمات الفني", JOptionPane.INFORMATION_MESSAGE);
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex),
+                            "تعذر تحميل التقييمات", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
+    }
+
+    private void saveProfile(String bio, Integer yearsExperience, boolean acceptsEmergencies,
+                             List<Long> categoryIds, List<Long> cityIds) {
+        new SwingWorker<TechnicianProfile, Void>() {
+            @Override protected TechnicianProfile doInBackground() {
+                TechnicianProfile updated = api.updateTechnicianProfile(
+                        new UpdateTechnicianProfileDto(bio, yearsExperience, acceptsEmergencies));
+                api.updateTechnicianCoverage(new UpdateCoverageDto(categoryIds, cityIds));
+                return updated;
+            }
+            @Override protected void done() {
+                try {
+                    get();
+                    JOptionPane.showMessageDialog(frame, "تم حفظ الملف الشخصي والتغطية.");
+                    showProfile();
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex),
+                            "تعذر حفظ الملف الشخصي", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
+    }
+
+    // ---------------- DocumentsScreen ----------------
 
     private void showDocuments() {
-        show(new DocumentsScreen(new DocumentsScreen.Actions() {
-            public void next() {
-                JOptionPane.showMessageDialog(frame,
-                        "الملفات اتسجلت على الجهاز بس (مفيش رفع).\n"
-                                + "الرفع الحقيقي مستني ربط الـAPI.",
-                        "تم", JOptionPane.INFORMATION_MESSAGE);
-                showDashboard();
+        new SwingWorker<List<VerificationDocument>, Void>() {
+            @Override protected List<VerificationDocument> doInBackground() { return api.getTechnicianDocuments(); }
+            @Override protected void done() {
+                try {
+                    List<VerificationDocument> documents = get();
+                    DocumentsScreen.Actions actions = new DocumentsScreen.Actions() {
+                        @Override public void next() { loadDashboard(); }
+                        @Override public void back() { showProfile(); }
+                        @Override public void refresh() { showDocuments(); }
+                        @Override public void upload(int index, java.io.File file) {
+                            uploadDocument(index, file);
+                        }
+                    };
+                    show(new DocumentsScreen(actions, documents), "account", false);
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex),
+                            "تعذر تحميل المستندات", JOptionPane.ERROR_MESSAGE);
+                }
             }
-
-            public void back() {
-                showProfile();
-            }
-        }), "account", false);
+        }.execute();
     }
+
+    private void uploadDocument(int index, java.io.File file) {
+        String[] types = {"IdCard", "Certificate", "ExperienceProof"};
+        new SwingWorker<VerificationDocument, Void>() {
+            @Override protected VerificationDocument doInBackground() {
+                return api.uploadTechnicianDocument(types[index], null, file.toPath());
+            }
+            @Override protected void done() {
+                try {
+                    get();
+                    JOptionPane.showMessageDialog(frame, "تم رفع المستند إلى السيرفر.");
+                    showDocuments();
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex),
+                            "فشل رفع المستند", JOptionPane.ERROR_MESSAGE);
+                    showDocuments();
+                }
+            }
+        }.execute();
+    }
+
+    // ---------------- Job APIs ----------------
+
+    private void askForJobId() {
+        String value = JOptionPane.showInputDialog(frame,
+                "اكتب رقم الطلب المسند إليك لعرض بيانات الشغل:", "رقم الطلب", JOptionPane.QUESTION_MESSAGE);
+        if (value == null || value.isBlank()) return;
+        try { openJob(Long.parseLong(value.trim())); }
+        catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(frame, "رقم الطلب لازم يكون عددًا صحيحًا.");
+        }
+    }
+
+    private record JobBundle(JobDto job, AssignedJobAddressDto address,
+                             JobCostSummaryDto cost, List<JobPartDto> parts) { }
+
+    private void openJob(long requestId) {
+        new SwingWorker<JobBundle, Void>() {
+            @Override protected JobBundle doInBackground() {
+                JobDto job = api.getJob(requestId);
+                AssignedJobAddressDto address = null;
+                JobCostSummaryDto cost = null;
+                List<JobPartDto> parts = List.of();
+                try { address = api.getAssignedJobAddress(requestId); } catch (RuntimeException ignored) { }
+                try { cost = api.getJobCostSummary(requestId); } catch (RuntimeException ignored) { }
+                try { parts = api.getJobParts(requestId); } catch (RuntimeException ignored) { }
+                return new JobBundle(job, address, cost, parts);
+            }
+            @Override protected void done() {
+                try { showJobBundle(get()); }
+                catch (Exception ex) {
+                    JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex),
+                            "تعذر تحميل الشغل", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
+    }
+
+    private void showJobBundle(JobBundle bundle) {
+        JobDto job = bundle.job();
+        StringBuilder text = new StringBuilder();
+        text.append("رقم الطلب: ").append(job.requestId())
+                .append("\nالعنوان: ").append(safe(job.title()))
+                .append("\nالحالة: ").append(statusArabic(job.status()))
+                .append("\nالفني: ").append(safe(job.technicianName()))
+                .append("\nالسعر المتفق عليه: ").append(job.acceptedPrice() == null ? "—" : job.acceptedPrice());
+        if (bundle.address() != null) {
+            text.append("\nالعنوان: ").append(safe(bundle.address().street()))
+                    .append(" ").append(safe(bundle.address().details()));
+        }
+        if (bundle.cost() != null) {
+            text.append("\n\nملخص التكلفة:")
+                    .append("\nسعر العرض: ").append(bundle.cost().offerPrice())
+                    .append("\nقطع معتمدة: ").append(bundle.cost().approvedPartsTotal())
+                    .append("\nقطع معلّقة: ").append(bundle.cost().pendingPartsTotal())
+                    .append("\nالإجمالي: ").append(bundle.cost().totalCost());
+        }
+        text.append("\n\nقطع الغيار:");
+        if (bundle.parts() == null || bundle.parts().isEmpty()) text.append("\nلا توجد قطع غيار مسجلة.");
+        else for (JobPartDto part : bundle.parts()) {
+            text.append("\n#").append(part.id()).append(" ").append(part.name())
+                    .append(" — ").append(part.quantity()).append(" × ").append(part.unitPrice())
+                    .append(" — ").append(part.status());
+        }
+
+        JTextArea area = new JTextArea(text.toString());
+        area.setEditable(false);
+        area.setLineWrap(true);
+        area.setWrapStyleWord(true);
+        area.setColumns(48);
+        area.setRows(16);
+        Object[] options = {"بدء العمل", "إنهاء العمل", "اقتراح قطعة", "قرار قطعة", "تحديث", "إغلاق"};
+        int selected = JOptionPane.showOptionDialog(frame, new javax.swing.JScrollPane(area),
+                "تفاصيل الشغل", JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE,
+                null, options, options[5]);
+        switch (selected) {
+            case 0 -> runJobMutation(() -> api.startJob(job.requestId()), "تم بدء العمل.", job.requestId());
+            case 1 -> runJobMutation(() -> api.completeJob(job.requestId()), "تم إنهاء العمل.", job.requestId());
+            case 2 -> proposePart(job.requestId());
+            case 3 -> decidePart(job.requestId(), bundle.parts());
+            case 4 -> openJob(job.requestId());
+            default -> { }
+        }
+    }
+
+    private void runJobMutation(Task<JobDto> task, String successMessage, long requestId) {
+        new SwingWorker<JobDto, Void>() {
+            @Override protected JobDto doInBackground() throws Exception { return task.call(); }
+            @Override protected void done() {
+                try {
+                    get();
+                    JOptionPane.showMessageDialog(frame, successMessage);
+                    openJob(requestId);
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex),
+                            "فشلت العملية", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
+    }
+
+    private void proposePart(long requestId) {
+        javax.swing.JTextField name = new javax.swing.JTextField();
+        javax.swing.JTextField price = new javax.swing.JTextField();
+        javax.swing.JTextField quantity = new javax.swing.JTextField("1");
+        JPanel form = new JPanel(new java.awt.GridLayout(0, 1, 4, 4));
+        form.add(new JLabel("اسم القطعة")); form.add(name);
+        form.add(new JLabel("سعر الوحدة")); form.add(price);
+        form.add(new JLabel("الكمية")); form.add(quantity);
+        if (JOptionPane.showConfirmDialog(frame, form, "اقتراح قطعة غيار", JOptionPane.OK_CANCEL_OPTION)
+                != JOptionPane.OK_OPTION) return;
+        try {
+            ProposePartRequest body = new ProposePartRequest(name.getText().trim(),
+                    Double.parseDouble(price.getText().trim()), Integer.parseInt(quantity.getText().trim()));
+            new SwingWorker<JobPartDto, Void>() {
+                @Override protected JobPartDto doInBackground() { return api.proposePart(requestId, body); }
+                @Override protected void done() {
+                    try { get(); JOptionPane.showMessageDialog(frame, "تم إرسال اقتراح القطعة."); openJob(requestId); }
+                    catch (Exception ex) { JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex)); }
+                }
+            }.execute();
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(frame, "اكتب السعر والكمية بأرقام صحيحة.");
+        }
+    }
+
+    private void decidePart(long requestId, List<JobPartDto> parts) {
+        if (parts == null || parts.isEmpty()) {
+            JOptionPane.showMessageDialog(frame, "لا توجد قطع لاتخاذ قرار بشأنها.");
+            return;
+        }
+        List<JobPartDto> pending = parts.stream().filter(p -> "Proposed".equals(p.status())).toList();
+        if (pending.isEmpty()) {
+            JOptionPane.showMessageDialog(frame, "لا توجد قطع معلّقة.");
+            return;
+        }
+        String[] labels = pending.stream().map(p -> "#" + p.id() + " - " + p.name()).toArray(String[]::new);
+        int selected = JOptionPane.showOptionDialog(frame, "اختار القطعة:", "قرار قطع الغيار",
+                JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, labels, labels[0]);
+        if (selected < 0) return;
+        JobPartDto part = pending.get(selected);
+        int decision = JOptionPane.showConfirmDialog(frame,
+                "الموافقة على " + part.name() + "؟ اختار No للرفض.",
+                "تأكيد القرار", JOptionPane.YES_NO_CANCEL_OPTION);
+        if (decision == JOptionPane.CANCEL_OPTION || decision == JOptionPane.CLOSED_OPTION) return;
+        boolean approve = decision == JOptionPane.YES_OPTION;
+        new SwingWorker<JobPartDto, Void>() {
+            @Override protected JobPartDto doInBackground() { return api.decidePart(requestId, part.id(), approve); }
+            @Override protected void done() {
+                try { get(); JOptionPane.showMessageDialog(frame, "تم تسجيل القرار."); openJob(requestId); }
+                catch (Exception ex) { JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex)); }
+            }
+        }.execute();
+    }
+
+    // ---------------- Navigation ----------------
 
     private void onNavigate(String section) {
         switch (section) {
-            case "incoming":
-                showDashboard();
-                break;
-            case "account":
-                showProfile();
-                break;
-            case "offers":
-            case "jobs":
-                JOptionPane.showMessageDialog(frame,
-                        "«" + sectionName(section) + "» مش جزء من الشاشات المسندة هنا،\n"
-                                + "فهي بره نطاق الموك ده.",
-                        "بره النطاق", JOptionPane.INFORMATION_MESSAGE);
-                break;
-            default:
-                JOptionPane.showMessageDialog(frame,
-                        "«" + sectionName(section) + "» مش جزء من شاشات الفني هنا.",
-                        "بره النطاق", JOptionPane.INFORMATION_MESSAGE);
+            case "incoming", "home" -> loadDashboard();
+            case "account" -> showProfile();
+            case "jobs" -> askForJobId();
+            case "offers" -> showUnsupportedOffers();
+            default -> JOptionPane.showMessageDialog(frame,
+                    "لا توجد شاشة أو API متاح لهذا القسم في Swagger الحالي.",
+                    "غير متاح", JOptionPane.INFORMATION_MESSAGE);
         }
     }
 
-    private String sectionName(String key) {
-        switch (key) {
-            case "offers": return "عروضي";
-            case "jobs":   return "شغلي والأرباح";
-            case "store":  return "متجر قطع الغيار";
-            case "orders": return "طلباتي";
-            case "home":   return "الرئيسية";
-            case "account": return "حسابي";
-            default: return key;
-        }
+    private void showUnsupportedOffers() {
+        JOptionPane.showMessageDialog(frame,
+                "وظائف إرسال/استقبال عروض الأسعار غير متاحة لأن Swagger الحالي لا يحتوي على Offers endpoints.",
+                "العروض غير متاحة", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    private static String safe(String value) { return value == null ? "" : value; }
+
+    private static String statusArabic(String status) {
+        if (status == null) return "غير معروف";
+        return switch (status) {
+            case "Pending" -> "بانتظار فني";
+            case "Accepted" -> "تم القبول";
+            case "InProgress" -> "جاري التنفيذ";
+            case "Completed" -> "مكتمل";
+            case "Cancelled" -> "ملغي";
+            default -> status;
+        };
     }
 
     public static void main(String[] args) {
-        try {
-            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-        } catch (Exception ignored) {
-            // default look and feel is fine
-        }
+        try { UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()); }
+        catch (Exception ignored) { }
         SwingUtilities.invokeLater(() -> {
             Theme.load();
             Dimension screen = Toolkit.getDefaultToolkit().getScreenSize();
-            double fit = Math.min((screen.width * 0.94) / Theme.WIDTH, (screen.height * 0.90) / Theme.HEIGHT);
+            double fit = Math.min((screen.width * 0.94) / Theme.WIDTH,
+                    (screen.height * 0.90) / Theme.HEIGHT);
             Theme.setScale(Math.min(1.0, fit));
             App app = new App();
             app.frame.setLocationRelativeTo(null);

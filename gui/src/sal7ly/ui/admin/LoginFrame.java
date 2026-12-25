@@ -34,16 +34,23 @@ public class LoginFrame extends JFrame
             btn.setEnabled(false);
             msg.setText("Signing in...");
             Async.run(() -> client.login(phone.getText().trim(), new String(pass.getPassword())),
-                auth -> {
-                    if (!"Admin".equals(auth.user().role())) {
-                        msg.setText("This screen is for Admin accounts only.");
-                        btn.setEnabled(true);
-                        return;
-                    }
-                    dispose();
-                    new AdminFrame(client, auth.user()).setVisible(true);
-                },
-                err -> { msg.setText(err.getMessage()); btn.setEnabled(true); });
+                    auth -> {
+                        if (auth == null || auth.user() == null) {
+                            client.clearSession();
+                            msg.setText("The server returned an incomplete login response.");
+                            btn.setEnabled(true);
+                            return;
+                        }
+                        if (!"Admin".equals(auth.user().role())) {
+                            client.clearSession();
+                            msg.setText("This screen is for Admin accounts only.");
+                            btn.setEnabled(true);
+                            return;
+                        }
+                        dispose();
+                        new AdminFrame(client, auth.user()).setVisible(true);
+                    },
+                    err -> { msg.setText(err.getMessage()); btn.setEnabled(true); });
         });
 
         setDefaultCloseOperation(EXIT_ON_CLOSE);
