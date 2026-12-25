@@ -16,6 +16,10 @@ import javax.swing.UIManager;
 import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.awt.Toolkit;
+import sal7ly.api.ApiClient;
+import sal7ly.api.JobsApi;
+import sal7ly.ui.screens.JobTrackingScreen;
+import sal7ly.ui.screens.PartsApprovalScreen;
 
 /**
  * Sal7ly desktop client - technician area (mock).
@@ -28,6 +32,9 @@ public class App {
     private final JFrame frame = new JFrame("صلحلي | لوحة الفني");
     private final JPanel cards = new JPanel(new CardLayout());
     private JPanel current;
+    private final ApiClient apiClient = new ApiClient("http://localhost:5260");
+    private final JobsApi jobsApi = new JobsApi(apiClient);
+    private int demoRequestId = 2; // رقم الطلب للتجربة (زي اللي في FixItForMe.Api.http)
 
     public App() {
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -127,6 +134,14 @@ public class App {
             }
         }), "account", false);
     }
+    private void showJobTracking(boolean isTechnician) {
+        show(new JobTrackingScreen(2, isTechnician, this::showPartsApproval),
+                isTechnician ? "jobs" : "orders", !isTechnician);
+    }
+
+    private void showPartsApproval() {
+        show(new PartsApprovalScreen(() -> showJobTracking(false)), "orders", true);
+    }
 
     private void onNavigate(String section) {
         switch (section) {
@@ -138,10 +153,7 @@ public class App {
                 break;
             case "offers":
             case "jobs":
-                JOptionPane.showMessageDialog(frame,
-                        "«" + sectionName(section) + "» مش جزء من الشاشات المسندة هنا،\n"
-                                + "فهي بره نطاق الموك ده.",
-                        "بره النطاق", JOptionPane.INFORMATION_MESSAGE);
+                showJobTracking(true);// شاشة العميل لموافقة قطع الغيار
                 break;
             default:
                 JOptionPane.showMessageDialog(frame,
