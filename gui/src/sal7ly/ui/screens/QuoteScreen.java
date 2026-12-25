@@ -28,6 +28,13 @@ public class QuoteScreen extends JPanel {
 
     public interface Actions {
         void cancel();
+
+        /**
+         * The offer as the technician just sent it: price in pounds, arrival in
+         * minutes, and the note. The app stores it so it shows up in عروضي.
+         */
+        default void submitted(String price, String eta, String note) {
+        }
     }
 
     private final JTextField price = field();
@@ -201,6 +208,7 @@ public class QuoteScreen extends JPanel {
         }
         double value = Double.parseDouble(normalizeDigits(price.getText().trim()));
         int minutes = Integer.parseInt(normalizeDigits(eta.getText().trim()).replaceAll("[^0-9]", ""));
+        actions.submitted(String.valueOf((int) value), String.valueOf(minutes), note.getText().trim());
         JOptionPane.showMessageDialog(this,
                 "العرض جاهز للإرسال:\n\n"
                         + requestTitle + "\n"
