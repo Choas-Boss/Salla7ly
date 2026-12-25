@@ -31,6 +31,7 @@ public class RequestsScreen extends JPanel {
         void newRequest();
         void openOffers(RequestDto request);
         void trackRequest(RequestDto request);
+        void reviewRequest(RequestDto request); 
         void retry();
     }
 
@@ -109,7 +110,7 @@ public class RequestsScreen extends JPanel {
         boolean done = "Completed".equals(r.status) || "Cancelled".equals(r.status);
         boolean urgent = r.emergency && !done;
         RoundPanel p = urgent ? new RoundPanel(Theme.EMERGENCY_BG, Theme.EMERGENCY, Theme.R_CARD)
-                              : new RoundPanel(Theme.SURFACE, Theme.LINE, 12);
+                            : new RoundPanel(Theme.SURFACE, Theme.LINE, 12);
         p.setBounds(Theme.px(112), Theme.px(y), Theme.px(1216), Theme.px(CARD_H));
 
         p.add(lab(p, r.title, Theme.bold(18), Theme.INK, 20, 18, 1176, 26, JLabel.RIGHT));
@@ -125,6 +126,9 @@ public class RequestsScreen extends JPanel {
         } else if ("Assigned".equals(r.status) || "InProgress".equals(r.status)) {
             actionText = "تتبّع الطلب";
             action = new Runnable() { public void run() { actions.trackRequest(req); } };
+        } else if ("Completed".equals(r.status)) {          // ← جديد
+            actionText = "قيّم الفني";
+            action = new Runnable() { public void run() { actions.reviewRequest(req); } };
         }
         if (actionText != null) {
             FlatButton b = new FlatButton(actionText, FlatButton.Variant.SECONDARY, Theme.R_CTRL, 14);

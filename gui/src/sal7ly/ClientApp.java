@@ -8,6 +8,7 @@ import sal7ly.api.TokenStore;
 import sal7ly.ui.Theme;
 import sal7ly.ui.screens.AuthScreen;
 import sal7ly.ui.screens.RequestsScreen;
+import sal7ly.ui.screens.ReviewScreen;
 import sal7ly.ui.screens.TypeScreen;
 import sal7ly.util.ErrorHandler;
 
@@ -206,6 +207,10 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
         later("تتبع الطلب", "بسمله");
     }
 
+    public void reviewRequest(RequestDto r) {
+        openReview(r);
+    }
+
     public void retry() {
         loadRequests();
     }
@@ -227,6 +232,33 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
                 }
             }
         }.execute();
+    }
+
+    /* ---------------- التقييم ---------------- */
+
+    private void openReview(final RequestDto r) {
+        final ReviewScreen.Actions actions = new ReviewScreen.Actions() {
+            public void submit(final ReviewScreen from, final int rating, final String comment) {
+                final ReviewScreen.Actions self = this;
+                new SwingWorker<Boolean, Void>() {
+                    @Override protected Boolean doInBackground() throws Exception {
+                        api.createReview(r.id, rating, comment);
+                        return Boolean.TRUE;
+                    }
+                    @Override protected void done() {
+                        try {
+                            get();
+                            show(() -> ReviewScreen.sent(r.title, rating, comment, self), "orders");
+                        } catch (Exception ex) {
+                            from.setBusy(false);
+                            from.showError(ErrorHandler.messageOf(ex));
+                        }
+                    }
+                }.execute();
+            }
+            public void back() { loadRequests(); }
+        };
+        show(() -> new ReviewScreen(r, actions), "orders");
     }
 
     private void onNavigate(String key) {
