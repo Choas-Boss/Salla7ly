@@ -13,8 +13,6 @@ import sal7ly.ui.screens.AuthScreen;
 import sal7ly.ui.screens.LandingScreen;
 import sal7ly.ui.screens.NewRequestPanel;
 import sal7ly.ui.screens.OfferCompareScreen;
-import sal7ly.ui.screens.AuthScreen;
-import sal7ly.ui.screens.LandingScreen;
 import sal7ly.ui.screens.RequestsScreen;
 import sal7ly.ui.screens.ReviewScreen;
 import sal7ly.ui.screens.TypeScreen;
@@ -26,14 +24,8 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import javax.swing.UIManager;
-
 import java.awt.Dimension;
 import java.awt.Toolkit;
-
-import java.awt.CardLayout;
-
-import sal7ly.api.OfferDto;
-import sal7ly.ui.screens.OfferCompareScreen;
 import java.util.List;
 
 /**
@@ -102,7 +94,6 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
         if (onLanding) { renderLanding(); return; }
         JPanel page = fullPage ? factory.get()
                 : App.compose(factory.get(), section, true, this::onNavigate);
-        JPanel page = App.compose(factory.get(), section, true, this::onNavigate);
         cards.removeAll();
         cards.add(page);              // GridBagLayout centres it
         cards.revalidate();
@@ -127,7 +118,6 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
         Theme.setScale(fit);
         render();
     }
-
 
     /* ---------------- الصفحة الرئيسية ---------------- */
 
@@ -175,7 +165,6 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
         }
     };
 
-
     /* ---------------- navigation ---------------- */
 
     public void goLogin()       { show(() -> new AuthScreen(AuthScreen.Mode.LOGIN, this, null, false, null)); }
@@ -193,7 +182,6 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
         show(() -> new AuthScreen(signup ? AuthScreen.Mode.VERIFY_SIGNUP : AuthScreen.Mode.VERIFY_LOGIN,
                 this, phone, false, devHint));
     }
-
 
     /* ---------------- server calls, always off the UI thread ---------------- */
 
@@ -236,6 +224,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
         loadRequests();
     }
 
+    /* ---------------- طلباتي ---------------- */
 
     private final RequestsScreen.Actions requestActions = new RequestsScreen.Actions() {
 
@@ -300,80 +289,11 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
         show(() -> RequestsScreen.loading(), "orders");
         new SwingWorker<List<RequestDto>, Void>() {
             @Override protected List<RequestDto> doInBackground() throws Exception {
-    /* ---------------- طلباتي ---------------- */
-
-    private final RequestsScreen.Actions requestActions =
-        new RequestsScreen.Actions() {
-
-    public void newRequest() {
-        later("طلب صيانة جديد (4 خطوات)", "هدى");
-    }
-
-    public void openOffers(RequestDto r) {
-
-        new SwingWorker<List<OfferDto>, Void>() {
-
-            @Override
-            protected List<OfferDto> doInBackground() throws Exception {
-                return api.getOffers(r.id);
-            }
-
-            @Override
-            protected void done() {
-                try {
-                    List<OfferDto> offers = get();
-
-                    show(() -> new OfferCompareScreen(
-                            offers,
-                            new OfferCompareScreen.Actions() {
-
-                                @Override
-                                public void openOffer(OfferDto offer) {
-                                    later("تفاصيل العرض", " الفريق");
-                                }
-
-                                @Override
-                                public void back() {
-                                    loadRequests();
-                                }
-                            }
-                    ), "orders");
-
-                } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(
-                            frame,
-                            ErrorHandler.messageOf(ex),
-                            "خطأ",
-                            JOptionPane.ERROR_MESSAGE
-                    );
-                }
-            }
-
-        }.execute();
-    }
-
-    public void trackRequest(RequestDto r) {
-        later("تتبع الطلب", "بسمله");
-    }
-
-    public void reviewRequest(RequestDto r) {
-        openReview(r);
-    }
-
-    public void retry() {
-        loadRequests();
-    }
-};
-
-    private void loadRequests() {
-        show(() -> RequestsScreen.loading(), "orders");
-        new SwingWorker<java.util.List<RequestDto>, Void>() {
-            @Override protected java.util.List<RequestDto> doInBackground() throws Exception {
                 return api.getMyRequests();
             }
             @Override protected void done() {
                 try {
-                    final java.util.List<RequestDto> list = get();
+                    final List<RequestDto> list = get();
                     show(() -> new RequestsScreen(list, requestActions), "orders");
                 } catch (Exception ex) {
                     final String msg = ErrorHandler.messageOf(ex);
@@ -382,7 +302,6 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
             }
         }.execute();
     }
-
 
     /* ---------------- التقييم ---------------- */
 
