@@ -7,6 +7,7 @@ import sal7ly.api.Session;
 import sal7ly.api.TokenStore;
 import sal7ly.ui.Theme;
 import sal7ly.ui.screens.AuthScreen;
+import sal7ly.ui.screens.LandingScreen;
 import sal7ly.ui.screens.RequestsScreen;
 import sal7ly.ui.screens.ReviewScreen;
 import sal7ly.ui.screens.TypeScreen;
@@ -42,6 +43,9 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
     private final JPanel cards = new JPanel(new java.awt.GridBagLayout());   // keeps the page centred
     private java.util.function.Supplier<JPanel> factory;                      // builds the current screen at the current scale
     private String section = "account";                                       // which top bar item is highlighted
+    private boolean onLanding = false;                                        // the public home page is a scrolling page
+    private javax.swing.JScrollPane landingScroll;
+    private double landingRatio = 0;                                          // scroll position kept across window resizes
     private final javax.swing.Timer resizeTimer = new javax.swing.Timer(200, null);
 
     private String role = "Client";
@@ -52,7 +56,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
         frame.setMinimumSize(new Dimension(700, 520));
         cards.setBackground(Theme.PAGE);
         frame.setContentPane(cards);
-        goLogin();
+        goLanding();
         frame.pack();
 
         // refit once the user stops dragging the window edge
@@ -69,11 +73,13 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
 
     private void show(java.util.function.Supplier<JPanel> screen, String activeSection) {
         factory = screen;
+        onLanding = false;
         section = activeSection;
         render();
     }
 
     private void render() {
+        if (onLanding) { renderLanding(); return; }
         JPanel page = App.compose(factory.get(), section, true, this::onNavigate);
         cards.removeAll();
         cards.add(page);              // GridBagLayout centres it
@@ -85,12 +91,66 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
     private void refit() {
         Dimension d = cards.getSize();
         if (d.width < 100 || d.height < 100) return;     // minimised
-        double fit = Math.min(d.width / (double) Theme.WIDTH, d.height / (double) Theme.HEIGHT);
+        double fit;
+        if (onLanding) {
+            fit = (d.width - 18) / (double) Theme.WIDTH;  // the home page scrolls, so only the width matters
+        } else {
+            fit = Math.min(d.width / (double) Theme.WIDTH, d.height / (double) Theme.HEIGHT);
+        }
         fit = Math.max(0.5, Math.min(fit, 1.5));
         if (Math.abs(fit - Theme.scale()) < 0.01) return;
+        if (onLanding && landingScroll != null) {
+            landingRatio = landingScroll.getViewport().getViewPosition().y / (double) Theme.px(LandingScreen.HEIGHT);
+        }
         Theme.setScale(fit);
         render();
     }
+
+    /* ---------------- الصفحة الرئيسية ---------------- */
+
+    public void goLanding() {
+        onLanding = true;
+        landingRatio = 0;
+        renderLanding();
+    }
+
+    private void renderLanding() {
+        LandingScreen screen = new LandingScreen(landingActions);
+        screen.setPreferredSize(new Dimension(Theme.px(Theme.WIDTH), Theme.px(LandingScreen.HEIGHT)));
+        final javax.swing.JScrollPane sp = new javax.swing.JScrollPane(screen,
+                javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        sp.setBorder(null);
+        sp.getVerticalScrollBar().setUnitIncrement(Theme.px(60));
+        sp.setPreferredSize(new Dimension(Theme.px(Theme.WIDTH) + 18, Theme.px(Theme.HEIGHT)));
+        landingScroll = sp;
+
+        java.awt.GridBagConstraints gc = new java.awt.GridBagConstraints();
+        gc.fill = java.awt.GridBagConstraints.BOTH;
+        gc.weightx = 1;
+        gc.weighty = 1;
+        cards.removeAll();
+        cards.add(sp, gc);
+        cards.revalidate();
+        cards.repaint();
+
+        final int y = (int) Math.round(landingRatio * Theme.px(LandingScreen.HEIGHT));
+        SwingUtilities.invokeLater(() -> sp.getViewport().setViewPosition(new java.awt.Point(0, y)));
+    }
+
+    private final LandingScreen.Actions landingActions = new LandingScreen.Actions() {
+        public void login()            { goLogin(); }
+        public void postRequest()      { goLogin(); }
+        public void joinAsTechnician() { chooseRole("Technician"); }
+        public void emergency()        { goLogin(); }
+        public void browseStore()      { later("متجر قطع الغيار", "باقي الفريق"); }
+        public void browseCategories() { later("الأقسام", "باقي الفريق"); }
+        public void scrollTo(int designY) {
+            if (landingScroll != null) {
+                landingScroll.getViewport().setViewPosition(new java.awt.Point(0, Theme.px(designY)));
+            }
+        }
+    };
 
     /* ---------------- navigation ---------------- */
 
@@ -262,7 +322,10 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
     }
 
     private void onNavigate(String key) {
-        if (TokenStore.get() == null) return;              // not signed in yet
+        if (TokenStore.get() == null) {                    // not signed in yet
+            if ("home".equals(key)) goLanding();
+            return;
+        }
         if ("orders".equals(key)) {
             loadRequests();
         } else if ("account".equals(key)) {
@@ -270,7 +333,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
                     JOptionPane.YES_NO_OPTION);
             if (pick == JOptionPane.YES_OPTION) {
                 TokenStore.clear();
-                goLogin();
+                goLanding();
             }
         } else {
             later("الصفحة دي", "باقي الفريق");
