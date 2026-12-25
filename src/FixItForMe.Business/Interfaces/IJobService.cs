@@ -5,4 +5,9 @@ public interface IJobService
     Task<JobDto> GetAsync(long requestId, long userId);
     Task<JobDto> StartAsync(long requestId, long userId);
     Task<JobDto> CompleteAsync(long requestId, long userId);
+
+    Task<AssignedJobAddressDto> GetAssignedJobAddressAsync(
+        long requestId,
+        long technicianId
+    );
 }

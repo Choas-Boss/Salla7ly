@@ -51,3 +51,11 @@ public record JobCostSummaryDto(
     decimal PendingPartsTotal,
     decimal TotalCost
 );
+
+public record AssignedJobAddressDto(
+    long RequestId,
+    string Street,
+    string Details,
+    double? Latitude,
+    double? Longitude
+);
