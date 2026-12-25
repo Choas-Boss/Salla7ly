@@ -21,6 +21,9 @@ public final class Models {
 
     public record AdminUser(long id, String fullName, String phone, String role, String status, String createdAt) {}
 
+    public record CategoryDto(long id, String slug, String nameEn, String nameAr,
+                          boolean requiresLicense) {}
+
     public record PagedResult<T>(List<T> items, int total, int page, int pageSize) {}
 
     public record ReviewBody(boolean approve, String rejectionReason) {}

@@ -8,6 +8,8 @@ import java.net.http.*;
 import java.nio.file.*;
 import java.util.Map;
 import sal7ly.model.Models.AuthResponse;
+import java.util.List;
+import sal7ly.model.Models.CategoryDto;
 
 public class ApiClient
 {
@@ -137,7 +139,7 @@ public class ApiClient
         return gson.fromJson(res.body(), type);
     }
 
-    private String errorMessage(int status, String body)
+      private String errorMessage(int status, String body)
     {
         try
         {
@@ -151,15 +153,15 @@ public class ApiClient
                 msg.append(o.get("title").getAsString());
 
             if (o.has("errors"))
-                o.getAsJsonObject("errors").entrySet().forEach(e -> msg.append("\n- ").append(e.getKey()).append(": ").append(e.getValue()));
+                o.getAsJsonObject("errors").entrySet().forEach(e ->
+                    msg.append("\n- ").append(e.getKey()).append(": ").append(e.getValue())
+                );
 
             if (msg.length() > 0)
                 return msg.toString();
-
         }
         catch (RuntimeException ignored)
         {
-
         }
 
         return switch (status)
@@ -168,5 +170,15 @@ public class ApiClient
             case 403 -> "Forbidden: this action requires an Admin account.";
             default -> "Request failed (" + status + ")";
         };
+    }
+
+    public List<CategoryDto> getCategories()
+    {
+        return request(
+            "GET",
+            "/api/catalog/categories",
+            null,
+            new com.google.gson.reflect.TypeToken<List<CategoryDto>>() {}.getType()
+        );
     }
 }
