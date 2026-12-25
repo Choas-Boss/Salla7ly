@@ -2,7 +2,7 @@ package sal7ly.api;
 
 import java.util.*;
 
-public class MockApiClient implements ApiClient {
+public class MockApiClient implements IApiClient {
     public static final String TEST_CODE = "123456";
     private final Map<String, String[]> users = new HashMap<String, String[]>(); // phone -> {name, role}
 

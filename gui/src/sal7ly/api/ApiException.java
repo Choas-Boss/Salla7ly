@@ -1,3 +1,4 @@
+package sal7ly.api;
 
 public class ApiException extends RuntimeException {
     private final int status;
