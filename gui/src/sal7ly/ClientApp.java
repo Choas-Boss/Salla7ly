@@ -225,7 +225,6 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
     }
 
 
-
     private final RequestsScreen.Actions requestActions = new RequestsScreen.Actions() {
 
         public void newRequest() {
