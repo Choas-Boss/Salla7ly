@@ -1,5 +1,15 @@
+
+# Maven build output
+target/
+
+# Old build output
 out/
+
+# Compiled packages
 *.jar
+
+# Screenshots
 shots/
-*.bat
-*.sh
+
+# Temporary classpath
+classpath.txt
