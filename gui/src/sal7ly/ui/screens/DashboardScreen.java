@@ -26,6 +26,8 @@ public class DashboardScreen extends JPanel {
         void sendOffer(boolean emergency, String requestTitle);
 
         void openRequest(String requestTitle);
+
+        void openEmergencyList();
     }
 
     public DashboardScreen(Actions actions) {
@@ -59,17 +61,22 @@ public class DashboardScreen extends JPanel {
         sendEmergency.addActionListener(e -> actions.sendOffer(true, emergencyTitle));
         add(sendEmergency);
 
+        FlatButton allEmergency = new FlatButton("كل طلبات الطوارئ", FlatButton.Variant.GHOST, Theme.R_CTRL, 13);
+        allEmergency.setBounds(Theme.px(145), Theme.px(534), Theme.px(170), Theme.px(38));
+        allEmergency.addActionListener(e -> actions.openEmergencyList());
+        add(allEmergency);
+
         // ---- normal request ----
         final String normalTitle = "تسريب مياه تحت حوض المطبخ";
         Pill requestPill = new Pill("طلب صيانة", Theme.CHIP, Theme.NAVY, Theme.R_CHIP, 12f, false);
-        requestPill.setBounds(Theme.px(1218), Theme.px(599), Theme.px(78), Theme.px(26));
+        requestPill.setBounds(Theme.px(1218), Theme.px(611), Theme.px(78), Theme.px(26));
         add(requestPill);
 
-        add(label(normalTitle, Theme.bold(20), Theme.INK, 1044, 633, 252, 27, JLabel.RIGHT));
-        add(label("مدينة السادات · 1.8 كم", Theme.regular(16), Theme.MUTED, 1153, 668, 143, 24, JLabel.RIGHT));
+        add(label(normalTitle, Theme.bold(20), Theme.INK, 1044, 645, 252, 27, JLabel.RIGHT));
+        add(label("مدينة السادات · 1.8 كم", Theme.regular(16), Theme.MUTED, 1153, 680, 143, 24, JLabel.RIGHT));
 
         FlatButton details = new FlatButton("التفاصيل", FlatButton.Variant.SECONDARY, Theme.R_CTRL, 16);
-        details.setBounds(Theme.px(145), Theme.px(620), Theme.px(105), Theme.px(51));
+        details.setBounds(Theme.px(145), Theme.px(636), Theme.px(105), Theme.px(51));
         details.addActionListener(e -> actions.openRequest(normalTitle));
         add(details);
     }
@@ -90,12 +97,12 @@ public class DashboardScreen extends JPanel {
         // white counter card inside it
         Ui.roundRect(g2, Color.WHITE, Theme.px(160), Theme.px(182), Theme.px(270), Theme.px(108), Theme.fx(16));
         // emergency request
-        Ui.roundRect(g2, Theme.EMERGENCY_BG, Theme.px(112), Theme.px(426), Theme.px(1216), Theme.px(132), Theme.fx(16));
+        Ui.roundRect(g2, Theme.EMERGENCY_BG, Theme.px(112), Theme.px(426), Theme.px(1216), Theme.px(150), Theme.fx(16));
         Ui.roundBorder(g2, Theme.EMERGENCY, Math.max(1f, Theme.fx(1)), Theme.px(112), Theme.px(426),
-                Theme.px(1216), Theme.px(132), Theme.fx(16));
+                Theme.px(1216), Theme.px(150), Theme.fx(16));
         // normal request
-        Ui.roundRect(g2, Theme.SURFACE, Theme.px(112), Theme.px(574), Theme.px(1216), Theme.px(143), Theme.fx(16));
-        Ui.roundBorder(g2, Theme.LINE, Math.max(1f, Theme.fx(1)), Theme.px(112), Theme.px(574),
+        Ui.roundRect(g2, Theme.SURFACE, Theme.px(112), Theme.px(590), Theme.px(1216), Theme.px(143), Theme.fx(16));
+        Ui.roundBorder(g2, Theme.LINE, Math.max(1f, Theme.fx(1)), Theme.px(112), Theme.px(590),
                 Theme.px(1216), Theme.px(143), Theme.fx(16));
 
         g2.dispose();

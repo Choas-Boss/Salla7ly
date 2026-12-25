@@ -1,5 +1,6 @@
 package sal7ly.ui.screens;
 
+import sal7ly.State;
 import sal7ly.ui.Theme;
 import sal7ly.ui.Ui;
 import sal7ly.ui.components.FlatButton;
@@ -159,6 +160,7 @@ public class DocumentsScreen extends JPanel {
      * and the checks can show the state without opening a file dialog.
      */
     public void selectLocally(int idx, File f) {
+        State.I.docFiles[idx] = f.getName();
         files[idx].setText(f.getName());
         local[idx].setVisible(true);
         local[idx].repaint();

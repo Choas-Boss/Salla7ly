@@ -4,7 +4,23 @@ import sal7ly.ui.Theme;
 import sal7ly.ui.components.Footer;
 import sal7ly.ui.components.TopNav;
 import sal7ly.ui.screens.DashboardScreen;
+import sal7ly.ui.screens.CoverageScreen;
 import sal7ly.ui.screens.DocumentsScreen;
+import sal7ly.ui.screens.EmergencyRequestsScreen;
+import sal7ly.ui.screens.IdentityScreen;
+import sal7ly.ui.screens.NotificationsScreen;
+import sal7ly.ui.screens.NotVerifiedScreen;
+import sal7ly.ui.screens.PortfolioScreen;
+import sal7ly.ui.screens.ReviewScreen;
+import sal7ly.ui.screens.VerificationStatusScreen;
+import sal7ly.ui.screens.EarningsScreen;
+import sal7ly.ui.screens.EmergencyQuoteSentScreen;
+import sal7ly.ui.screens.JobsHubScreen;
+import sal7ly.ui.screens.VerificationApprovedScreen;
+import sal7ly.ui.screens.JobDetailsScreen;
+import sal7ly.ui.screens.JobsScreen;
+import sal7ly.ui.screens.OfferDetailsScreen;
+import sal7ly.ui.screens.OffersScreen;
 import sal7ly.ui.screens.ProfileScreen;
 import sal7ly.ui.screens.QuoteScreen;
 import sal7ly.ui.screens.RequestDetailsScreen;
@@ -29,9 +45,6 @@ public class App {
     private final JFrame frame = new JFrame("صلحلي | لوحة الفني");
     private final JPanel cards = new JPanel(new CardLayout());
     private JPanel current;
-    /** the technician's own words for the profile step, held for this session */
-    private String profileName = ProfileScreen.DEFAULT_NAME;
-    private String profileBio = ProfileScreen.DEFAULT_BIO;
     /** rebuilds the screen currently on show, so a window resize can re-lay it out */
     private Runnable builder;
     private final javax.swing.Timer resizeTimer;
@@ -69,6 +82,12 @@ public class App {
 
     /** Builds a full page: the screen, with the top bar and footer over it. */
     public static JPanel compose(JPanel screen, String activeSection, boolean onboarding, TopNav.Listener listener) {
+        return compose(screen, activeSection, onboarding, listener, null);
+    }
+
+    /** Same page, with the bell wired to the notifications screen. */
+    public static JPanel compose(JPanel screen, String activeSection, boolean onboarding,
+                                 TopNav.Listener listener, Runnable onBell) {
         JPanel page = new JPanel(null);
         page.setBackground(Theme.PAGE);
         // added first so it paints above the bar and footer; it only draws the
@@ -76,7 +95,7 @@ public class App {
         screen.setBounds(0, 0, Theme.px(Theme.WIDTH), Theme.px(Theme.HEIGHT));
         page.add(screen);
 
-        TopNav nav = new TopNav(activeSection, onboarding, listener);
+        TopNav nav = new TopNav(activeSection, onboarding, listener, onBell);
         nav.setBounds(0, 0, Theme.px(Theme.WIDTH), Theme.px(69));
         page.add(nav);
 
@@ -102,7 +121,7 @@ public class App {
     }
 
     private void show(JPanel screen, String activeSection, boolean onboarding, Runnable rebuild) {
-        JPanel page = compose(screen, activeSection, onboarding, this::onNavigate);
+        JPanel page = compose(screen, activeSection, onboarding, this::onNavigate, this::showNotifications);
         if (current != null) {
             cards.remove(current);
         }
@@ -129,12 +148,163 @@ public class App {
             public void openRequest(String requestTitle) {
                 showRequestDetails(false, requestTitle);
             }
+
+            public void openEmergencyList() {
+                showEmergency();
+            }
         }), "incoming", false, this::showDashboard);
     }
 
-    private void showQuote(boolean emergency, String requestTitle) {
-        show(new QuoteScreen(emergency, requestTitle, this::showDashboard), "incoming", false,
-                () -> showQuote(emergency, requestTitle));
+    private void showOffers() {
+        show(new OffersScreen(new OffersScreen.Actions() {
+            public void openOffer(String requestTitle) {
+                showOfferDetails(requestTitle);
+            }
+
+            public void filter(int index) {
+                // the screen rebuilds its own list; the app keeps no filter state
+            }
+        }), "offers", false, this::showOffers);
+    }
+
+    private void showOfferDetails(String requestTitle) {
+        show(new OfferDetailsScreen(requestTitle, new OfferDetailsScreen.Actions() {
+            public void edit(String title) {
+                showQuote(false, title);
+            }
+
+            public boolean confirmWithdraw(String title) {
+                Object[] options = {"أيوه، اسحب العرض", "لأ، سيبها"};
+                int choice = JOptionPane.showOptionDialog(frame,
+                        "متأكد إنك عايز تسحب عرض «" + title + "»؟\n"
+                                + "العميل مش هيشوفه تاني، وتقدر تبعت عرض جديد طول ما الطلب مفتوح.",
+                        "تأكيد سحب العرض", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE,
+                        null, options, options[1]);
+                return choice == 0;
+            }
+
+            public void withdraw(String title) {
+                showOffers();
+            }
+
+            public void back() {
+                showOffers();
+            }
+        }), "offers", false, () -> showOfferDetails(requestTitle));
+    }
+
+    private void showJobs() {
+        show(new JobsScreen(new JobsScreen.Actions() {
+            public void openJob(String title) {
+                showJobDetails(title, 0);
+            }
+
+            public void filter(int index) {
+                // the screen filters its own rows
+            }
+
+            public void openEarnings() {
+                showEarnings();
+            }
+        }), "jobs", false, this::showJobs);
+    }
+
+    private void showJobDetails(String title, int stage) {
+        show(new JobDetailsScreen(title, stage, new JobDetailsScreen.Actions() {
+            public void start(String jobTitle) {
+                showJobDetails(jobTitle, Math.min(2, stage + 1));
+            }
+
+            public void finish(String jobTitle) {
+                if (stage >= 3) {
+                    JOptionPane.showMessageDialog(frame,
+                            "الشغل اتسجل كإنه خلص.\nالعميل هو اللي بيأكد الاستلام، والفلوس بتتحول بعدها.",
+                            "تم", JOptionPane.INFORMATION_MESSAGE);
+                    showJobs();
+                } else {
+                    showJobDetails(jobTitle, stage + 1);
+                }
+            }
+
+            public void back() {
+                showJobs();
+            }
+        }), "jobs", false, () -> showJobDetails(title, stage));
+    }
+
+    /** "13 · /pro/jobs" - the one page over offers, running work and earnings. */
+    private void showJobsHub() {
+        show(new JobsHubScreen(new JobsHubScreen.Actions() {
+            public void openOffers() {
+                showOffers();
+            }
+
+            public void openJobs() {
+                showJobs();
+            }
+
+            public void openEarnings() {
+                showEarnings();
+            }
+        }), "jobs", false, this::showJobsHub);
+    }
+
+    private void showEarnings() {
+        show(new EarningsScreen(() -> JOptionPane.showMessageDialog(frame,
+                "طلب التحويل هيتفتح لما ربط البنك يشتغل.\nمفيش أي فلوس اتحركت دلوقتي.",
+                "طلب تحويل", JOptionPane.INFORMATION_MESSAGE)), "jobs", false, this::showEarnings);
+    }
+
+    private void showQuote(final boolean emergency, final String requestTitle) {
+        show(new QuoteScreen(emergency, requestTitle, new QuoteScreen.Actions() {
+            private boolean sent;
+
+            @Override
+            public void submitted(String price, String eta, String note) {
+                // the offer joins عروضي right away, so the next screen shows what was just sent
+                State.I.addOffer(requestTitle, price, eta);
+                sent = true;
+            }
+
+            @Override
+            public void cancel() {
+                if (sent) {
+                    if (emergency) {
+                        showEmergencyQuoteSent();
+                    } else {
+                        showOffers();
+                    }
+                } else if (emergency) {
+                    showEmergency();
+                } else {
+                    showDashboard();
+                }
+            }
+        }), "incoming", false, () -> showQuote(emergency, requestTitle));
+    }
+
+    private void showEmergencyQuoteSent() {
+        show(new EmergencyQuoteSentScreen(new EmergencyQuoteSentScreen.Actions() {
+            public void viewOffers() {
+                showOffers();
+            }
+
+            public void backToRequests() {
+                showEmergency();
+            }
+        }), "incoming", false, this::showEmergencyQuoteSent);
+    }
+
+    private void showVerificationApproved() {
+        show(new VerificationApprovedScreen(new VerificationApprovedScreen.Actions() {
+            public void startReceiving() {
+                showDashboard();
+            }
+
+            public void viewProfile() {
+                showProfile();
+            }
+        }), "account", false, this::showVerificationApproved);
     }
 
     private void showRequestDetails(boolean emergency, String requestTitle) {
@@ -164,33 +334,170 @@ public class App {
     private void showProfile() {
         show(new ProfileScreen(new ProfileScreen.Actions() {
             public void next(String name, String bio) {
-                // no server yet: the values are held for this session, so leaving the
-                // step and coming back shows what the technician typed instead of resetting
-                profileName = name;
-                profileBio = bio;
-                showDocuments();
+                // one name, one place: the top bar and every screen read it from here
+                State.I.name = name;
+                State.I.bio = bio;
+                showCoverage();
             }
 
             public void back() {
                 showDashboard();
             }
-        }, profileName, profileBio), "account", false, this::showProfile);
+        }, State.I.name, State.I.bio), "account", true, this::showProfile);
     }
 
     private void showDocuments() {
         show(new DocumentsScreen(new DocumentsScreen.Actions() {
             public void next() {
-                JOptionPane.showMessageDialog(frame,
-                        "الملفات اتسجلت على الجهاز بس (مفيش رفع).\n"
-                                + "الرفع الحقيقي مستني ربط الـAPI.",
-                        "تم", JOptionPane.INFORMATION_MESSAGE);
-                showDashboard();
+                showPortfolio();
+            }
+
+            public void back() {
+                showIdentity();
+            }
+        }), "account", true, this::showDocuments);
+    }
+
+    /* ---------------- the rest of the onboarding wizard ---------------- */
+
+    private void showCoverage() {
+        show(new CoverageScreen(new CoverageScreen.Actions() {
+            public void next(java.util.List<String> specialties, boolean emergency, int km) {
+                State.I.specialties.clear();
+                State.I.specialties.addAll(specialties);
+                State.I.emergencyOptIn = emergency;
+                State.I.coverageKm = km;
+                showIdentity();
             }
 
             public void back() {
                 showProfile();
             }
-        }), "account", false, this::showDocuments);
+        }), "account", true, this::showCoverage);
+    }
+
+    private void showIdentity() {
+        show(new IdentityScreen(new IdentityScreen.Actions() {
+            public void next() {
+                showDocuments();
+            }
+
+            public void back() {
+                showCoverage();
+            }
+        }), "account", true, this::showIdentity);
+    }
+
+    private void showPortfolio() {
+        show(new PortfolioScreen(new PortfolioScreen.Actions() {
+            public void next(java.util.List<String> entries) {
+                State.I.certificates.clear();
+                State.I.certificates.addAll(entries);
+                showReview();
+            }
+
+            public void back() {
+                showDocuments();
+            }
+        }), "account", true, this::showPortfolio);
+    }
+
+    private void showReview() {
+        show(new ReviewScreen(new ReviewScreen.Actions() {
+            public void submit() {
+                showVerificationStatus();
+            }
+
+            public void back() {
+                showPortfolio();
+            }
+        }), "account", true, this::showReview);
+    }
+
+    private void showVerificationStatus() {
+        show(new VerificationStatusScreen(new VerificationStatusScreen.Actions() {
+            public void nudge() {
+                JOptionPane.showMessageDialog(frame,
+                        "طلبك اتبعت لفريق التوثيق.\nالمراجعة عادةً بتاخد 24 ساعة، وهنبلغك أول ما تخلص.",
+                        "تم", JOptionPane.INFORMATION_MESSAGE);
+                showVerificationApproved();
+            }
+
+            public void previewUnverified() {
+                showNotVerified();
+            }
+
+            public void back() {
+                showDashboard();
+            }
+        }), "account", true, this::showVerificationStatus);
+    }
+
+    /* ---------------- states and the emergency inbox ---------------- */
+
+    private void showEmergency() {
+        show(new EmergencyRequestsScreen(new EmergencyRequestsScreen.Actions() {
+            public void sendOffer(String requestTitle) {
+                showQuote(true, requestTitle);
+            }
+
+            public void openRequest(String requestTitle) {
+                showRequestDetails(true, requestTitle);
+            }
+
+            public void back() {
+                showDashboard();
+            }
+        }), "incoming", false, this::showEmergency);
+    }
+
+    private void showNotVerified() {
+        show(new NotVerifiedScreen(new NotVerifiedScreen.Actions() {
+            public void completeVerification() {
+                showProfile();
+            }
+
+            public void back() {
+                showDashboard();
+            }
+        }), "account", false, this::showNotVerified);
+    }
+
+    private void showNotifications() {
+        show(new NotificationsScreen(new NotificationsScreen.Actions() {
+            public void open(State.Note note) {
+                note.read = true;
+                openTarget(note.target);
+            }
+
+            public void markAllRead() {
+                for (State.Note n : State.I.notes) {
+                    n.read = true;
+                }
+                showNotifications();
+            }
+        }), "notes", false, this::showNotifications);
+    }
+
+    /** The screen a notification is about. */
+    private void openTarget(String target) {
+        switch (target) {
+            case "offers":
+                showOffers();
+                break;
+            case "job":
+                showJobDetails("تركيب سخان غاز", 0);
+                break;
+            case "earnings":
+                showEarnings();
+                break;
+            case "status":
+                showVerificationStatus();
+                break;
+            case "incoming":
+            default:
+                showDashboard();
+        }
     }
 
     private void onNavigate(String section) {
@@ -198,15 +505,14 @@ public class App {
             case "incoming":
                 showDashboard();
                 break;
+            case "offers":
+                showOffers();
+                break;
             case "account":
                 showProfile();
                 break;
-            case "offers":
             case "jobs":
-                JOptionPane.showMessageDialog(frame,
-                        "«" + sectionName(section) + "» مش جزء من الشاشات المسندة هنا،\n"
-                                + "فهي بره نطاق الموك ده.",
-                        "بره النطاق", JOptionPane.INFORMATION_MESSAGE);
+                showJobsHub();
                 break;
             default:
                 JOptionPane.showMessageDialog(frame,
@@ -219,9 +525,6 @@ public class App {
         switch (key) {
             case "offers": return "عروضي";
             case "jobs":   return "شغلي والأرباح";
-            case "store":  return "متجر قطع الغيار";
-            case "orders": return "طلباتي";
-            case "home":   return "الرئيسية";
             case "account": return "حسابي";
             default: return key;
         }

@@ -11,10 +11,13 @@ import java.awt.Graphics;
 /** The product footer: copyright, links, tagline and the wordmark. */
 public class Footer extends JPanel {
 
-    /** right edge of each link in the 1440px design, in the order the frame shows them */
-    private static final String[][] LINKS = {
-            {"الرئيسية", "803"}, {"طلباتي", "742"}, {"متجر قطع الغيار", "689"},
-            {"انضم كفني", "593"}, {"سياسة الخصوصية", "520"}};
+    /** provider sections first, in the same order as the top bar, then the site links */
+    private static final String[] LINKS = {
+            "الطلبات الواردة", "عروضي", "شغلي والأرباح", "حسابي",
+            "انضم كفني", "سياسة الخصوصية"};
+    /** right edge of the link cluster in the 1440px design */
+    private static final int LINKS_RIGHT = 810;
+    private static final int LINK_GAP = 18;
 
     private final JLabel copy;
     private final JLabel[] links = new JLabel[LINKS.length];
@@ -28,7 +31,7 @@ public class Footer extends JPanel {
 
         copy = label("© 2026 صلحلي", Theme.medium(12), JLabel.LEFT);
         for (int i = 0; i < LINKS.length; i++) {
-            links[i] = label(LINKS[i][0], Theme.medium(12), JLabel.RIGHT);
+            links[i] = label(LINKS[i], Theme.medium(12), JLabel.RIGHT);
         }
         // the design's tagline ends at x=1209, just before the logo slot
         tagline = label("سوق خدمات الصيانة وقطع الغيار الموثّق في مصر", Theme.regular(15), JLabel.RIGHT);
@@ -55,10 +58,12 @@ public class Footer extends JPanel {
         int w = getWidth() > 0 ? getWidth() : Theme.px(Theme.WIDTH);
 
         copy.setBounds(Theme.px(112), Theme.px(38), Theme.px(160), Theme.px(24));
+        // laid out right to left so longer provider labels never overlap each other
+        int right = w - Theme.px(Theme.WIDTH - LINKS_RIGHT);
         for (int i = 0; i < LINKS.length; i++) {
-            int edge = Integer.parseInt(LINKS[i][1]);
-            links[i].setBounds(w - Theme.px(Theme.WIDTH - edge) - Theme.px(110), Theme.px(38),
-                    Theme.px(110), Theme.px(24));
+            int width = Math.max(Theme.px(40), links[i].getPreferredSize().width);
+            links[i].setBounds(right - width, Theme.px(38), width, Theme.px(24));
+            right -= width + Theme.px(LINK_GAP);
         }
         tagline.setBounds(w - Theme.px(231) - Theme.px(280), Theme.px(42), Theme.px(280), Theme.px(28));
         logo.setBounds(w - Theme.px(135) - Theme.px(75), Theme.px(36), Theme.px(75), Theme.px(24));

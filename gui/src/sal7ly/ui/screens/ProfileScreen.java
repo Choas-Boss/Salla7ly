@@ -1,5 +1,6 @@
 package sal7ly.ui.screens;
 
+import sal7ly.State;
 import sal7ly.ui.Theme;
 import sal7ly.ui.Ui;
 import sal7ly.ui.components.FlatButton;
@@ -77,6 +78,13 @@ public class ProfileScreen extends JPanel {
         name.setBounds(Theme.px(325), Theme.px(288), Theme.px(740), Theme.px(24));
         add(name);
 
+        // the bar above follows the field, so the screen never shows two different names
+        name.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { previewBar(); }
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { previewBar(); }
+            public void changedUpdate(javax.swing.event.DocumentEvent e) { previewBar(); }
+        });
+
         add(label("النبذة", Theme.medium(14), Theme.MUTED, 1080, 324, 35, 24, JLabel.RIGHT));
         bio.setBounds(Theme.px(325), Theme.px(324), Theme.px(740), Theme.px(24));
         add(bio);
@@ -85,21 +93,27 @@ public class ProfileScreen extends JPanel {
         add(label("التخصصات والتقييم", Theme.bold(20), Theme.INK, 920, 413, 195, 27, JLabel.RIGHT));
 
         Pill rating = new Pill(SAMPLE_RATING, new Color(0xECFDF3), new Color(0x1F8A5B), 9999f, 12f, false);
-        rating.setBounds(Theme.px(325), Theme.px(412), Theme.px(215), Theme.px(28));
+        int rw = Math.max(Theme.px(120), rating.getPreferredSize().width + Theme.px(24));
+        rating.setBounds(Theme.px(540) - rw, Theme.px(412), rw, Theme.px(28));
         add(rating);
 
-        int[] chipW = {84, 176, 112};
+        // the trades come from the coverage step: what she picked there is what shows here
         int x = 1115;
-        for (int i = 0; i < SAMPLE_SPECIALTIES.length; i++) {
-            x -= chipW[i];
-            SpecialtyChip chip = new SpecialtyChip(SAMPLE_SPECIALTIES[i]);
-            chip.setBounds(Theme.px(x), Theme.px(456), Theme.px(chipW[i]), Theme.px(34));
+        if (State.I.specialties.isEmpty()) {
+            add(label("لسه مختارتش تخصص، ارجع لخطوة التغطية واختار.",
+                    Theme.regular(13), Theme.MUTED, 1115, 456, 700, 30, JLabel.RIGHT));
+        }
+        for (String trade : State.I.specialties) {
+            int w = (int) Math.ceil(sal7ly.ui.Ui.width(trade, Theme.medium(14), true)) + 36;
+            x -= w;
+            SpecialtyChip chip = new SpecialtyChip(trade);
+            chip.setBounds(Theme.px(x), Theme.px(456), Theme.px(w), Theme.px(34));
             add(chip);
             x -= 12;
         }
 
         add(label(SAMPLE_JOBS, Theme.regular(14), Theme.MUTED, 325, 463, 260, 24, JLabel.LEFT));
-        add(label("التخصصات والتقييم بيانات تجريبية، من إطار الملف العام للفني في التصميم، للعرض بس.",
+        add(label("التخصصات اللي اختارتها في خطوة التغطية. التقييم والشغل المكتمل أرقام تجريبية.",
                 Theme.regular(11), Theme.MUTED, 325, 522, 790, 20, JLabel.LEFT));
 
         FlatButton next = new FlatButton("حفظ وكمل", FlatButton.Variant.PRIMARY, Theme.R_CTRL, 15);
@@ -112,13 +126,26 @@ public class ProfileScreen extends JPanel {
         back.addActionListener(e -> actions.back());
         add(back);
 
-        add(label("الاسم والنبذة محفوظين في الجلسة دي بس، لحد ما الـAPI يتربط ويحفظهم على السيرفر.",
+        add(label("الاسم ده هو اللي بيظهر في الشريط الأعلى وفي كل الشاشات، ومحفوظ في الجلسة دي لحد ما الـAPI يتربط.",
                 Theme.regular(12), Theme.MUTED, 300, 662, 840, 20, JLabel.RIGHT));
 
         // the line under the two rows: empty until the step is submitted with a bad name
         error = label("", Theme.regular(12), Theme.EMERGENCY, 275, 348, 790, 20, JLabel.RIGHT);
         error.setVisible(false);
         add(error);
+    }
+
+    /** Hands the typed name to the top bar without saving it yet. */
+    private void previewBar() {
+        java.awt.Container page = getParent();
+        if (page == null) {
+            return;
+        }
+        for (java.awt.Component c : page.getComponents()) {
+            if (c instanceof sal7ly.ui.components.TopNav) {
+                ((sal7ly.ui.components.TopNav) c).previewName(name.getText());
+            }
+        }
     }
 
     /** null when the step can be saved, otherwise the line to show under the fields. */
@@ -184,7 +211,7 @@ public class ProfileScreen extends JPanel {
 
     public String ratingLine() { return SAMPLE_RATING; }
 
-    public String[] specialties() { return SAMPLE_SPECIALTIES.clone(); }
+    public String[] specialties() { return State.I.specialties.toArray(new String[0]); }
 
     private static JTextField field(String value) {
         JTextField f = new JTextField(value);
