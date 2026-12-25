@@ -1,6 +1,6 @@
 package sal7ly.ui.screens;
 
-import sal7ly.State;
+import sal7ly.model.Models.VerificationDocument;
 import sal7ly.ui.Theme;
 import sal7ly.ui.Ui;
 import sal7ly.ui.components.FlatButton;
@@ -16,43 +16,40 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.io.File;
+import java.util.List;
 
-/**
- * "12 · /onboarding/documents — رفع المستندات"
- * Technician documents, step 4 of the wizard.
- *
- * Two separate things live on each row, and the screen keeps them apart:
- * the status chip is the design's sample review status (accepted / under review /
- * rejected) and never changes; picking a file only marks that row as chosen on
- * this machine. Nothing is uploaded and no API is called.
- */
+/** Technician verification documents backed by GET/POST /api/technician/documents. */
 public class DocumentsScreen extends JPanel {
 
     public interface Actions {
         void next();
-
         void back();
+        default void upload(int index, File file) { }
+        default void refresh() { }
     }
 
-    private static final String[] DOCS = {"البطاقة الشخصية", "إثبات المهنة", "رخصة مزاولة"};
-
-    /** The design's own sample statuses, in the order the frame shows them. */
-    private static final String[] SAMPLE_STATUS = {"مقبول", "تحت المراجعة", "مرفوض"};
-
-    static final String LOCAL_LABEL = "مختار محليًا · مش مرفوع";
+    private static final String[] DOCS = {"البطاقة الشخصية", "الشهادة المهنية", "إثبات الخبرة"};
+    private static final String[] TYPES = {"IdCard", "Certificate", "ExperienceProof"};
+    public static final String LOCAL_LABEL = "مختار محليًا · لم يتم الرفع";
 
     private final StatusChip[] chips = new StatusChip[3];
-    private final StatusChip[] local = new StatusChip[3];
+    private final StatusChip[] uploadState = new StatusChip[3];
     private final JLabel[] files = new JLabel[3];
     private final Actions actions;
-    private final JLabel error;
+    private final List<VerificationDocument> documents;
 
+    /** Compatibility constructor for the visual self-test. */
     public DocumentsScreen(Actions actions) {
+        this(actions, List.of());
+    }
+
+    public DocumentsScreen(Actions actions, List<VerificationDocument> documents) {
         this.actions = actions;
+        this.documents = documents == null ? List.of() : List.copyOf(documents);
         setLayout(null);
         setOpaque(false);
 
-        StepCard step = new StepCard("رفع المستندات", 4, 6);
+        StepCard step = new StepCard("مستندات التحقق", 4, 6);
         step.setBounds(Theme.px(300), Theme.px(135), Theme.px(840), Theme.px(104));
         add(step);
 
@@ -60,167 +57,145 @@ public class DocumentsScreen extends JPanel {
         add(label("‹", Theme.regular(14), new Color(0xB6BECC), 1256, 101, 12, 18, JLabel.CENTER));
         add(label("المستندات", Theme.medium(12), Theme.INK, 1180, 101, 60, 18, JLabel.RIGHT));
 
-        int[] rowY = {288, 328, 368};
-        Color[] chipBg = {new Color(0xECFDF3), new Color(0xE8F2FE), Theme.EMERGENCY};
-        Color[] chipFg = {new Color(0x1F8A5B), Theme.NAVY, Color.WHITE};
-        int[] chipW = {75, 111, 81};
-
+        int[] rowY = {288, 356, 424};
         for (int i = 0; i < DOCS.length; i++) {
-            final int idx = i;
+            final int index = i;
+            VerificationDocument document = findDocument(TYPES[i]);
+            String statusText = document == null ? "لم يُرفع" : statusArabic(document.status());
+            Color statusBg = statusColor(document == null ? null : document.status());
+            Color statusFg = statusForeground(document == null ? null : document.status());
 
-            // sample review status from the design - not touched by picking a file
-            StatusChip chip = new StatusChip(SAMPLE_STATUS[i], chipBg[i], chipFg[i], null);
-            chip.setBounds(Theme.px(325), Theme.px(rowY[i]), Theme.px(chipW[i]), Theme.px(28));
-            chip.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            chip.setToolTipText("اضغط لاختيار ملف من جهازك (الحالة دي بيانات تجريبية)");
-            chip.addMouseListener(new java.awt.event.MouseAdapter() {
-                public void mouseClicked(java.awt.event.MouseEvent e) {
-                    choose(idx);
-                }
+            StatusChip status = new StatusChip(statusText, statusBg, statusFg, null);
+            status.setBounds(Theme.px(325), Theme.px(rowY[i]), Theme.px(105), Theme.px(28));
+            if (document != null && document.rejectionReason() != null) {
+                status.setToolTipText("سبب الرفض: " + document.rejectionReason());
+            }
+            chips[i] = status;
+            add(status);
+
+            StatusChip upload = new StatusChip("اضغط لرفع الملف", Theme.CHIP, Theme.NAVY, Theme.LINE);
+            upload.setBounds(Theme.px(450), Theme.px(rowY[i]), Theme.px(150), Theme.px(28));
+            upload.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            upload.setToolTipText("رفع المستند إلى السيرفر");
+            upload.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override public void mouseClicked(java.awt.event.MouseEvent e) { choose(index); }
             });
-            chips[i] = chip;
-            add(chip);
-
-            // "chosen on this machine" marker, appears only after a selection
-            StatusChip localChip = new StatusChip(LOCAL_LABEL, Theme.CHIP, Theme.NAVY, Theme.LINE);
-            localChip.setBounds(Theme.px(434), Theme.px(rowY[i]), Theme.px(205), Theme.px(28));
-            localChip.setVisible(false);
-            local[i] = localChip;
-            add(localChip);
+            uploadState[i] = upload;
+            add(upload);
 
             add(label(DOCS[i], Theme.regular(16), Theme.INK, 1010, rowY[i], 105, 28, JLabel.RIGHT));
-
-            JLabel file = label("", Theme.regular(12), Theme.MUTED, 630, rowY[i] + 4, 355, 20, JLabel.RIGHT);
+            String fileName = document == null ? "" : "تم تسجيل المستند على السيرفر";
+            JLabel file = label(fileName, Theme.regular(12), Theme.MUTED, 620, rowY[i] + 4, 365, 20, JLabel.RIGHT);
             files[i] = file;
             add(file);
         }
 
-        FlatButton next = new FlatButton("حفظ وكمل", FlatButton.Variant.PRIMARY, Theme.R_CTRL, 15);
-        next.setBounds(Theme.px(300), Theme.px(470), Theme.px(128), Theme.px(48));
-        next.addActionListener(e -> submit());
+        FlatButton refresh = new FlatButton("تحديث الحالة", FlatButton.Variant.SECONDARY, Theme.R_CTRL, 14);
+        refresh.setBounds(Theme.px(300), Theme.px(500), Theme.px(130), Theme.px(44));
+        refresh.addActionListener(e -> actions.refresh());
+        add(refresh);
+
+        FlatButton next = new FlatButton("متابعة", FlatButton.Variant.PRIMARY, Theme.R_CTRL, 15);
+        next.setBounds(Theme.px(300), Theme.px(570), Theme.px(128), Theme.px(48));
+        next.addActionListener(e -> actions.next());
         add(next);
 
         FlatButton back = new FlatButton("رجوع", FlatButton.Variant.SECONDARY, Theme.R_CTRL, 15);
-        back.setBounds(Theme.px(1060), Theme.px(470), Theme.px(80), Theme.px(48));
+        back.setBounds(Theme.px(1060), Theme.px(570), Theme.px(80), Theme.px(48));
         back.addActionListener(e -> actions.back());
         add(back);
 
-        add(label("الحالة اللي جنب كل مستند دي بيانات من التصميم. الملف اللي بتختاره بيتسجل على الجهاز بس،"
-                        + " مش بيترفع ومش بيغيّر الحالة.",
-                Theme.regular(12), Theme.MUTED, 300, 540, 840, 20, JLabel.RIGHT));
-
-        // above the two buttons: empty until the step is submitted with nothing picked
-        error = label("", Theme.regular(12), Theme.EMERGENCY, 300, 436, 840, 20, JLabel.RIGHT);
-        error.setVisible(false);
-        add(error);
+        add(label("الملفات تُرفع إلى السيرفر، وحالة المراجعة تُعرض من بيانات الحساب.",
+                Theme.regular(12), Theme.MUTED, 300, 630, 840, 20, JLabel.RIGHT));
     }
 
-    /** null when the step can be saved, otherwise the line to show above the buttons. */
-    public String validationError() {
-        for (int i = 0; i < local.length; i++) {
-            if (local[i].isVisible()) {
-                return null;
-            }
+    private VerificationDocument findDocument(String docType) {
+        for (VerificationDocument document : documents) {
+            if (docType.equalsIgnoreCase(document.docType())) return document;
         }
-        return "لازم تختار ملف واحد على الأقل قبل ما تكمّل.";
+        return null;
     }
 
-    /**
-     * Runs the step: with no document picked it stays here and says why, with at
-     * least one picked it hands over to the app. True when it moved on.
-     */
-    public boolean submit() {
-        String problem = validationError();
-        if (problem != null) {
-            error.setText(problem);
-            error.setVisible(true);
-            return false;
-        }
-        error.setVisible(false);
-        actions.next();
-        return true;
-    }
-
-    /** The line currently shown above the buttons, empty when there is none. */
-    public String errorText() {
-        return error.isVisible() ? error.getText() : "";
-    }
-
-    private void choose(int idx) {
+    private void choose(int index) {
         JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle("اختار ملف " + DOCS[idx]);
+        chooser.setDialogTitle("اختار ملف " + DOCS[index]);
         chooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
         if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            selectLocally(idx, chooser.getSelectedFile());
+            File file = chooser.getSelectedFile();
+            files[index].setText("جاري رفع: " + file.getName());
+            uploadState[index].setText("جاري الرفع...");
+            uploadState[index].setEnabled(false);
+            actions.upload(index, file);
         }
     }
 
-    /**
-     * Records a file as chosen on this machine. Public so the headless renderer
-     * and the checks can show the state without opening a file dialog.
-     */
-    public void selectLocally(int idx, File f) {
-        State.I.docFiles[idx] = f.getName();
-        files[idx].setText(f.getName());
-        local[idx].setVisible(true);
-        local[idx].repaint();
-        error.setVisible(false);
+    public String documentType(int index) { return TYPES[index]; }
+    public String statusText(int index) { return chips[index].getText(); }
+    public String fileNameText(int index) { return files[index].getText(); }
+    public boolean localShown(int index) { return !files[index].getText().isBlank(); }
+    public String localText(int index) { return uploadState[index].getText(); }
+
+    /** Compatibility helper for the existing visual self-test. Active app flow uploads through Actions. */
+    public void selectLocally(int index, File file) {
+        files[index].setText(file == null ? "" : file.getName());
+        uploadState[index].setText(LOCAL_LABEL);
     }
 
-    /* ---- accessors used by the headless checks ---- */
+    private static String statusArabic(String status) {
+        if (status == null) return "غير معروف";
+        return switch (status) {
+            case "Pending" -> "تحت المراجعة";
+            case "Approved" -> "مقبول";
+            case "Rejected" -> "مرفوض";
+            default -> status;
+        };
+    }
 
-    public String statusText(int idx) { return chips[idx].getText(); }
+    private static Color statusColor(String status) {
+        if ("Approved".equals(status)) return new Color(0xECFDF3);
+        if ("Rejected".equals(status)) return Theme.EMERGENCY_BG;
+        return Theme.CHIP;
+    }
 
-    public String localText(int idx) { return local[idx].getText(); }
-
-    public boolean localShown(int idx) { return local[idx].isVisible(); }
-
-    public String fileNameText(int idx) { return files[idx].getText(); }
+    private static Color statusForeground(String status) {
+        if ("Approved".equals(status)) return new Color(0x1F8A5B);
+        if ("Rejected".equals(status)) return Theme.EMERGENCY;
+        return Theme.NAVY;
+    }
 
     @Override
     protected void paintComponent(Graphics g) {
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        Ui.roundRect(g2, Theme.SURFACE, Theme.px(300), Theme.px(263), Theme.px(840), Theme.px(156), Theme.fx(12));
+        Ui.roundRect(g2, Theme.SURFACE, Theme.px(300), Theme.px(263), Theme.px(840), Theme.px(240), Theme.fx(12));
         Ui.roundBorder(g2, Theme.LINE, Math.max(1f, Theme.fx(1)), Theme.px(300), Theme.px(263),
-                Theme.px(840), Theme.px(156), Theme.fx(12));
+                Theme.px(840), Theme.px(240), Theme.fx(12));
         g2.dispose();
     }
 
-    private JLabel label(String text, Font f, Color c, int x, int y, int w, int h, int align) {
-        JLabel l = new JLabel(text);
-        l.setFont(f);
-        l.setForeground(c);
-        l.setHorizontalAlignment(align);
-        // slack so a hair of metric drift at a scaled window never clips the text;
-        // the alignment anchor keeps the words where the design puts them
+    private JLabel label(String text, Font font, Color color, int x, int y, int width, int height, int align) {
+        JLabel label = new JLabel(text);
+        label.setFont(font);
+        label.setForeground(color);
+        label.setHorizontalAlignment(align);
         int pad = 20;
-        int lx = align == JLabel.RIGHT ? x - pad : (align == JLabel.CENTER ? x - pad / 2 : x);
-        l.setBounds(Theme.px(lx), Theme.px(y), Theme.px(w + pad), Theme.px(h));
-        return l;
+        int labelX = align == JLabel.RIGHT ? x - pad : (align == JLabel.CENTER ? x - pad / 2 : x);
+        label.setBounds(Theme.px(labelX), Theme.px(y), Theme.px(width + pad), Theme.px(height));
+        return label;
     }
 
-    /** Small rounded pill: a status chip, or the local-selection marker with a border. */
     private static class StatusChip extends JLabel {
         private final Color border;
-
-        StatusChip(String text, Color bg, Color fg, Color border) {
+        StatusChip(String text, Color background, Color foreground, Color border) {
             super(text, JLabel.CENTER);
             setFont(Theme.medium(12));
             setOpaque(false);
-            setForeground(fg);
-            setBackground(bg);
+            setForeground(foreground);
+            setBackground(background);
             this.border = border;
         }
-
-        @Override
-        public void setBackground(Color c) {
-            super.setBackground(c);
-            repaint();
-        }
-
-        @Override
-        protected void paintComponent(Graphics g) {
+        @Override public void setBackground(Color color) { super.setBackground(color); repaint(); }
+        @Override protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setColor(getBackground());

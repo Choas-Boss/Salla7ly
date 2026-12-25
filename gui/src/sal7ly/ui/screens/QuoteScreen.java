@@ -201,22 +201,10 @@ public class QuoteScreen extends JPanel {
     }
 
     private void submit() {
-        String error = validationError();
-        if (error != null) {
-            JOptionPane.showMessageDialog(this, error, "بيانات ناقصة", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-        double value = Double.parseDouble(normalizeDigits(price.getText().trim()));
-        int minutes = Integer.parseInt(normalizeDigits(eta.getText().trim()).replaceAll("[^0-9]", ""));
-        actions.submitted(String.valueOf((int) value), String.valueOf(minutes), note.getText().trim());
         JOptionPane.showMessageDialog(this,
-                "العرض جاهز للإرسال:\n\n"
-                        + requestTitle + "\n"
-                        + "السعر: " + (int) value + " ج.م\n"
-                        + "وقت الوصول: " + minutes + " دقيقة\n\n"
-                        + "ده موك: العرض مش بيتبعت للسيرفر لحد ما الـAPI يتربط.",
-                "تم تجهيز العرض", JOptionPane.INFORMATION_MESSAGE);
-        actions.cancel();
+                "إرسال عروض الأسعار غير متاح حاليًا؛ Swagger لا يحتوي على endpoint لإنشاء العرض أو قبوله. "
+                        + "لم يتم إرسال أي بيانات.",
+                "Offers API غير متاح", JOptionPane.INFORMATION_MESSAGE);
     }
 
     @Override

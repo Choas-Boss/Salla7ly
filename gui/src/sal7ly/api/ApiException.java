@@ -21,8 +21,8 @@ public class ApiException extends RuntimeException {
     }
 
     public String getDisplayMessage() {
-        if (status == 401) return "انتهت الجلسة، سجلي دخول تاني";
-        if (status == 403) return "ليس لديك صلاحية لهذا الإجراء";
+        if (status == 401) return "انتهت الجلسة، سجّل الدخول مرة أخرى.";
+        if (status == 403) return "ليس لديك صلاحية لتنفيذ هذا الإجراء.";
         return getMessage();
     }
 }

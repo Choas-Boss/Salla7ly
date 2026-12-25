@@ -6,6 +6,7 @@ import sal7ly.ui.components.FlatButton;
 import sal7ly.ui.components.Logo;
 import sal7ly.ui.components.Pill;
 import sal7ly.ui.components.RoundPanel;
+import sal7ly.model.Models.CategoryDto;
 
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -21,6 +22,7 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
+import java.util.List;
 
 /**
  * "00 Shared entry": the public home page. One long page (1440 x 4646 design px) that the
@@ -38,6 +40,7 @@ public class LandingScreen extends JPanel {
         void emergency();
         void browseStore();
         void browseCategories();
+        default void browseCategory(long categoryId) { browseCategories(); }
         void scrollTo(int designY);
     }
 
@@ -49,6 +52,8 @@ public class LandingScreen extends JPanel {
     private static final int Y_HOW = 653, Y_SPEC = 1085, Y_EMERGENCY = 1491, Y_STORE = 2380, Y_JOIN = 2733, Y_FAQ = 3557;
 
     private final Actions actions;
+    private JPanel liveCategoriesPanel;
+    private List<CategoryDto> liveCategories = List.of();
 
     public LandingScreen(Actions actions) {
         this.actions = actions;
@@ -111,9 +116,9 @@ public class LandingScreen extends JPanel {
 
         // sample request card
         RoundPanel card = box(this, 112, 140, 486, 357, Theme.SURFACE, Theme.LINE, 16);
-        lab(card, "طلب نشط · سباكة", Theme.regular(12), Theme.MUTED, 24, 24, 438, 18, JLabel.RIGHT);
+        lab(card, "مثال توضيحي · وليس طلبًا من قاعدة البيانات", Theme.regular(12), Theme.MUTED, 24, 24, 438, 18, JLabel.RIGHT);
         lab(card, "تسريب مياه تحت حوض المطبخ", Theme.bold(18), Theme.INK, 24, 46, 438, 26, JLabel.RIGHT);
-        Pill count = new Pill("3 عروض", Theme.CHIP, Theme.NAVY, 13f, 12f, false);
+        Pill count = new Pill("مثال", Theme.CHIP, Theme.NAVY, 13f, 12f, false);
         count.setHorizontalAlignment(JLabel.CENTER);
         count.setBounds(Theme.px(24), Theme.px(34), Theme.px(66), Theme.px(26));
         card.add(count);
@@ -124,7 +129,7 @@ public class LandingScreen extends JPanel {
 
     private void offerRow(RoundPanel card, int y, String name, String meta, String price, boolean best) {
         RoundPanel row = best ? box(card, 24, y, 438, 75, Theme.CHIP, Theme.NAVY, 10)
-                              : box(card, 24, y, 438, 75, Theme.SURFACE, Theme.LINE, 10);
+                : box(card, 24, y, 438, 75, Theme.SURFACE, Theme.LINE, 10);
         lab(row, name, Theme.bold(14), Theme.INK, 14, 12, 390, 22, JLabel.RIGHT);
         lab(row, meta, Theme.regular(12), Theme.MUTED, 14, 40, 410, 18, JLabel.RIGHT);
         lab(row, price, Theme.bold(20), Theme.INK, 16, 20, 130, 32, JLabel.LEFT);
@@ -169,27 +174,67 @@ public class LandingScreen extends JPanel {
 
     private void specialties() {
         heading("كل تخصصات الصيانة المنزلية", "اختار القسم اللي محتاجه وهنوصلك بأقرب فني متخصص.", 1156);
-        FlatButton all = new FlatButton("عرض كل الأقسام (10 أقسام) ‹", FlatButton.Variant.GHOST, 8, 13);
+        FlatButton all = new FlatButton("عرض كل الأقسام ‹", FlatButton.Variant.GHOST, 8, 13);
         all.setForeground(Theme.NAVY);
         all.setHorizontalAlignment(JLabel.LEFT);
         all.setBounds(Theme.px(112), Theme.px(1200), Theme.px(300), Theme.px(32));
         all.addActionListener(e -> actions.browseCategories());
         add(all);
 
-        String[] names = {"سباكة", "كهرباء", "أجهزة منزلية", "تكييف", "نجارة",
-                          "أقفال", "دهانات", "ستائر", "أطباق ستالايت", "تسليك مجاري"};
-        for (int i = 0; i < names.length; i++) {
-            int col = i % 5, row = i / 5;
-            final RoundPanel t = box(this, 1328 - 230 - col * 246, 1263 + row * 87, 230, 68, Theme.SURFACE, Theme.LINE, 12);
-            IconChip chip = new IconChip("DOT", false);
-            chip.setBounds(Theme.px(180), Theme.px(16), Theme.px(36), Theme.px(36));
-            t.add(chip);
-            lab(t, names[i], Theme.bold(15), Theme.INK, 12, 20, 156, 26, JLabel.RIGHT);
-            t.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            t.addMouseListener(new java.awt.event.MouseAdapter() {
-                public void mouseClicked(java.awt.event.MouseEvent e) { actions.browseCategories(); }
-            });
+        liveCategoriesPanel = new JPanel(null);
+        liveCategoriesPanel.setOpaque(false);
+        liveCategoriesPanel.setBounds(Theme.px(98), Theme.px(1260), Theme.px(1230), Theme.px(170));
+        add(liveCategoriesPanel);
+        renderLiveCategories();
+    }
+
+    /** Replaces the landing-page examples with categories returned by the API. */
+    public void setCategories(List<CategoryDto> categories) {
+        liveCategories = categories == null ? List.of() : List.copyOf(categories);
+        renderLiveCategories();
+    }
+
+    private void renderLiveCategories() {
+        if (liveCategoriesPanel == null) return;
+        liveCategoriesPanel.removeAll();
+
+        if (liveCategories.isEmpty()) {
+            JLabel empty = new JLabel("سجّل الدخول لعرض الأقسام المتاحة من السيرفر.", JLabel.CENTER);
+            empty.setFont(Theme.regular(14));
+            empty.setForeground(Theme.MUTED);
+            empty.setBounds(Theme.px(0), Theme.px(24), Theme.px(1216), Theme.px(40));
+            liveCategoriesPanel.add(empty);
+        } else {
+            int count = Math.min(liveCategories.size(), 10);
+            for (int i = 0; i < count; i++) {
+                CategoryDto item = liveCategories.get(i);
+                String name = item.nameAr() == null || item.nameAr().isBlank()
+                        ? (item.nameEn() == null ? "قسم " + item.id() : item.nameEn())
+                        : item.nameAr();
+                int col = i % 5;
+                int row = i / 5;
+                RoundPanel tile = new RoundPanel(Theme.SURFACE, Theme.LINE, 12);
+                tile.setBounds(Theme.px(1098 - col * 246), Theme.px(row * 78), Theme.px(230), Theme.px(68));
+                IconChip chip = new IconChip("DOT", false);
+                chip.setBounds(Theme.px(180), Theme.px(16), Theme.px(36), Theme.px(36));
+                tile.add(chip);
+                JLabel title = new JLabel(name, JLabel.RIGHT);
+                title.setFont(Theme.bold(15));
+                title.setForeground(Theme.INK);
+                title.setBounds(Theme.px(12), Theme.px(20), Theme.px(156), Theme.px(26));
+                tile.add(title);
+                tile.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                tile.addMouseListener(new java.awt.event.MouseAdapter() {
+                    @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                        actions.browseCategory(item.id());
+                    }
+                });
+                liveCategoriesPanel.add(tile);
+            }
         }
+
+        liveCategoriesPanel.revalidate();
+        liveCategoriesPanel.repaint();
     }
 
     private void emergency() {
@@ -259,8 +304,8 @@ public class LandingScreen extends JPanel {
                 Theme.regular(14), Theme.MUTED, 640, 2910, 688, 48);
 
         String[][] docs = {{"1. البطاقة الشخصية", "توثيق مختصر وآمن للهوية"},
-                           {"2. الشهادات", "إثبات المهنة والخبرة"},
-                           {"3. سابقة الأعمال", "صور شغلك اللي فات"}};
+                {"2. الشهادات", "إثبات المهنة والخبرة"},
+                {"3. سابقة الأعمال", "صور شغلك اللي فات"}};
         for (int i = 0; i < 3; i++) {
             RoundPanel c = box(this, 1105 - i * 240, 2974, 223, 69, Theme.SURFACE, Theme.LINE, 10);
             lab(c, docs[i][0], Theme.bold(13), Theme.INK, 12, 12, 199, 20, JLabel.RIGHT);
