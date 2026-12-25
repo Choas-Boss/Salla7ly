@@ -48,7 +48,7 @@ public class ApiClient
         var res = exec("GET", path, null, HttpResponse.BodyHandlers.ofByteArray(), true);
 
         if (res.statusCode() >= 400)
-            throw new ApiException(res.statusCode(), "Download failed (" + res.statusCode() + ")");
+            throw new ApiException("Cannot save file: " + res.statusCode(), res.statusCode());
 
         String ct = res.headers().firstValue("Content-Type").orElse("");
         String ext = ct.contains("pdf") ? ".pdf" : ct.contains("png") ? ".png" : ".jpg";
@@ -62,7 +62,7 @@ public class ApiClient
         }
         catch (IOException e)
         {
-            throw new ApiException(0, "Cannot save file: " + e.getMessage());
+            throw new ApiException("Cannot save file: " + e.getMessage(), 0);
         }
     }
 
@@ -79,12 +79,12 @@ public class ApiClient
         }
         catch (IOException e)
         {
-            throw new ApiException(0, "Cannot reach server: " + e.getMessage());
+            throw new ApiException("Cannot reach server: " + e.getMessage(), 0);
         }
         catch (InterruptedException e)
         {
             Thread.currentThread().interrupt();
-            throw new ApiException(0, "Request interrupted");
+            throw new ApiException("Request interrupted", 0);
         }
     }
 
@@ -131,7 +131,7 @@ public class ApiClient
         int s = res.statusCode();
 
         if (s >= 400)
-            throw new ApiException(s, errorMessage(s, res.body()));
+            throw new ApiException(errorMessage(s, res.body()), s);
 
         if (res.body() == null || res.body().isBlank())
             return null;

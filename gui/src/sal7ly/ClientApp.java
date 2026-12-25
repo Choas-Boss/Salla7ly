@@ -1,6 +1,7 @@
 package sal7ly;
 
-import sal7ly.api.ApiClient;
+// import sal7ly.api.ApiClient;
+import sal7ly.api.IApiClient;
 import sal7ly.api.MockApiClient;
 import sal7ly.api.RequestDto;
 import sal7ly.api.Session;
@@ -36,7 +37,7 @@ import java.util.List;
  */
 public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
 
-    private final ApiClient api = new MockApiClient();     // later: new HttpApiClient()
+    private final IApiClient api = new MockApiClient();     // later: new HttpApiClient()
     private final String devHint = "للتجربة: الكود دايماً " + MockApiClient.TEST_CODE;
 
     private final JFrame frame = new JFrame("صلحلي");
