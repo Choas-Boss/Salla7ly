@@ -29,4 +29,8 @@ public final class Models {
     public record ReviewBody(boolean approve, String rejectionReason) {}
 
     public record StatusBody(String status, String reason) {}
+
+    public record AccountDto(String fullName, String phone, boolean phoneVerified, String email,
+                             String status, String lastCity, int requestCount, List<String> items) {}
+
 }

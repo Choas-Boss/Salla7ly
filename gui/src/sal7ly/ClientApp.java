@@ -3,12 +3,16 @@ package sal7ly;
 // import sal7ly.api.ApiClient;
 import sal7ly.api.IApiClient;
 import sal7ly.api.MockApiClient;
+import sal7ly.api.OfferDto;
 import sal7ly.api.RequestDto;
 import sal7ly.api.Session;
 import sal7ly.api.TokenStore;
 import sal7ly.ui.Theme;
+import sal7ly.ui.screens.AccountSettingsPanel;
 import sal7ly.ui.screens.AuthScreen;
 import sal7ly.ui.screens.LandingScreen;
+import sal7ly.ui.screens.NewRequestPanel;
+import sal7ly.ui.screens.OfferCompareScreen;
 import sal7ly.ui.screens.RequestsScreen;
 import sal7ly.ui.screens.ReviewScreen;
 import sal7ly.ui.screens.TypeScreen;
@@ -20,12 +24,8 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import javax.swing.UIManager;
-import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.awt.Toolkit;
-
-import sal7ly.api.OfferDto;
-import sal7ly.ui.screens.OfferCompareScreen;
 import java.util.List;
 
 /**
@@ -44,6 +44,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
     private final JPanel cards = new JPanel(new java.awt.GridBagLayout());   // keeps the page centred
     private java.util.function.Supplier<JPanel> factory;                      // builds the current screen at the current scale
     private String section = "account";                                       // which top bar item is highlighted
+    private boolean fullPage = false;                                         // the screen has its own top bar and footer
     private boolean onLanding = false;                                        // the public home page is a scrolling page
     private javax.swing.JScrollPane landingScroll;
     private double landingRatio = 0;                                          // scroll position kept across window resizes
@@ -75,13 +76,24 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
     private void show(java.util.function.Supplier<JPanel> screen, String activeSection) {
         factory = screen;
         onLanding = false;
+        fullPage = false;
+        section = activeSection;
+        render();
+    }
+
+    /** For screens that already draw the top bar and footer. */
+    private void showFull(java.util.function.Supplier<JPanel> screen, String activeSection) {
+        factory = screen;
+        onLanding = false;
+        fullPage = true;
         section = activeSection;
         render();
     }
 
     private void render() {
         if (onLanding) { renderLanding(); return; }
-        JPanel page = App.compose(factory.get(), section, true, this::onNavigate);
+        JPanel page = fullPage ? factory.get()
+                : App.compose(factory.get(), section, true, this::onNavigate);
         cards.removeAll();
         cards.add(page);              // GridBagLayout centres it
         cards.revalidate();
@@ -214,78 +226,74 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
 
     /* ---------------- طلباتي ---------------- */
 
-    private final RequestsScreen.Actions requestActions =
-        new RequestsScreen.Actions() {
+    private final RequestsScreen.Actions requestActions = new RequestsScreen.Actions() {
 
-    public void newRequest() {
-        later("طلب صيانة جديد (4 خطوات)", "هدى");
-    }
+        public void newRequest() {
+            // one instance, so a window resize does not wipe what the user typed
+            NewRequestPanel form = new NewRequestPanel(
+                    key -> onNavigate("home".equals(key) ? "orders" : key));
+            showFull(() -> form, "orders");
+        }
 
-    public void openOffers(RequestDto r) {
-
-        new SwingWorker<List<OfferDto>, Void>() {
-
-            @Override
-            protected List<OfferDto> doInBackground() throws Exception {
-                return api.getOffers(r.id);
-            }
-
-            @Override
-            protected void done() {
-                try {
-                    List<OfferDto> offers = get();
-
-                    show(() -> new OfferCompareScreen(
-                            offers,
-                            new OfferCompareScreen.Actions() {
-
-                                @Override
-                                public void openOffer(OfferDto offer) {
-                                    later("تفاصيل العرض", " الفريق");
-                                }
-
-                                @Override
-                                public void back() {
-                                    loadRequests();
-                                }
-                            }
-                    ), "orders");
-
-                } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(
-                            frame,
-                            ErrorHandler.messageOf(ex),
-                            "خطأ",
-                            JOptionPane.ERROR_MESSAGE
-                    );
+        public void openOffers(RequestDto r) {
+            new SwingWorker<List<OfferDto>, Void>() {
+                @Override
+                protected List<OfferDto> doInBackground() throws Exception {
+                    return api.getOffers(r.id);
                 }
-            }
 
-        }.execute();
-    }
+                @Override
+                protected void done() {
+                    try {
+                        List<OfferDto> offers = get();
+                        show(() -> new OfferCompareScreen(
+                                offers,
+                                new OfferCompareScreen.Actions() {
+                                    @Override
+                                    public void openOffer(OfferDto offer) {
+                                        later("تفاصيل العرض", " الفريق");
+                                    }
 
-    public void trackRequest(RequestDto r) {
-        later("تتبع الطلب", "بسمله");
-    }
+                                    @Override
+                                    public void back() {
+                                        loadRequests();
+                                    }
+                                }
+                        ), "orders");
+                    } catch (Exception ex) {
+                        JOptionPane.showMessageDialog(
+                                frame,
+                                ErrorHandler.messageOf(ex),
+                                "خطأ",
+                                JOptionPane.ERROR_MESSAGE
+                        );
+                    }
+                }
+            }.execute();
+        }
 
-    public void reviewRequest(RequestDto r) {
-        openReview(r);
-    }
+        public void trackRequest(RequestDto r) {
+            later("تتبع الطلب", "بسمله");
+        }
 
-    public void retry() {
-        loadRequests();
-    }
-};
+        public void reviewRequest(RequestDto r) {
+            openReview(r);
+        }
+
+        public void retry() {
+            loadRequests();
+        }
+    };
 
     private void loadRequests() {
         show(() -> RequestsScreen.loading(), "orders");
-        new SwingWorker<java.util.List<RequestDto>, Void>() {
-            @Override protected java.util.List<RequestDto> doInBackground() throws Exception {
+        new SwingWorker<List<RequestDto>, Void>() {
+            @Override protected List<RequestDto> doInBackground() throws Exception {
                 return api.getMyRequests();
             }
             @Override protected void done() {
                 try {
-                    final java.util.List<RequestDto> list = get();
+                    final List<RequestDto> list = get();
                     show(() -> new RequestsScreen(list, requestActions), "orders");
                 } catch (Exception ex) {
                     final String msg = ErrorHandler.messageOf(ex);
@@ -330,6 +338,11 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
         if ("orders".equals(key)) {
             loadRequests();
         } else if ("account".equals(key)) {
+            // first click opens the settings, a second click offers to sign out
+            if (!"account".equals(section)) {
+                showFull(() -> new AccountSettingsPanel(this::onNavigate), "account");
+                return;
+            }
             int pick = JOptionPane.showConfirmDialog(frame, "تسجيل الخروج؟", "حسابي",
                     JOptionPane.YES_NO_OPTION);
             if (pick == JOptionPane.YES_OPTION) {
