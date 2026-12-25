@@ -28,6 +28,7 @@ public static class DependencyInjection
         s.AddScoped<ICatalogService, CatalogService>();
         s.AddScoped<IEmergencyService, EmergencyService>();
         s.AddScoped<IRepairRequestService, RepairRequestService>();
+        s.AddScoped<IReviewService, ReviewService>();
 
         s.AddSingleton<IFileStorageService, FileStorageService>();
         s.AddSingleton<ISmsSender, SmsSender>();

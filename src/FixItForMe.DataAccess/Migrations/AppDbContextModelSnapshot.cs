@@ -16,7 +16,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221150641_AddRepairRequestChanges";
+
+    public override string LastMigrationId => "20261222055833_AddReviewIsHidden";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -499,6 +500,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("datetimeoffset");
 
+                b.Property<bool>("IsHidden")
+                    .HasColumnType("bit");
+
                 b.Property<int>("Rating")
                     .HasColumnType("int");
 
@@ -761,6 +765,33 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_VD_Review", "([Status] = 'Pending' AND [ReviewedById] IS NULL AND [ReviewedAt] IS NULL) OR ([Status] <> 'Pending' AND [ReviewedById] IS NOT NULL AND [ReviewedAt] IS NOT NULL)");
                     });
+            });
+
+        modelBuilder.Entity("FixItForMe.DataAccess.Views.AssignedJobAddressView", b =>
+            {
+                b.Property<string>("Details")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<double?>("Latitude")
+                    .HasColumnType("float");
+
+                b.Property<double?>("Longitude")
+                    .HasColumnType("float");
+
+                b.Property<long>("RequestId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Street")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<long>("TechnicianUserId")
+                    .HasColumnType("bigint");
+
+                b.ToTable((string)null);
+
+                b.ToView("AssignedJobAddressView", (string)null);
             });
 
         modelBuilder.Entity("FixItForMe.DataAccess.Entities.JobPart", b =>

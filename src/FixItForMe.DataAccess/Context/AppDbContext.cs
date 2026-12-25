@@ -1,6 +1,6 @@
-
 using FixItForMe.DataAccess.Entities;
 using Microsoft.EntityFrameworkCore;
+using FixItForMe.DataAccess.Views;
 
 namespace FixItForMe.DataAccess.Context;
 
@@ -26,6 +26,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<JobPart> JobParts => Set<JobPart>();
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<AssignedJobAddressView> AssignedJobAddresses => Set<AssignedJobAddressView>();
 
     protected override void OnModelCreating(ModelBuilder mb) =>
         mb.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);

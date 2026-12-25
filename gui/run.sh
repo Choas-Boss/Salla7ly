@@ -1,5 +1,13 @@
+
 #!/usr/bin/env bash
-# Run the client (build first with ./build.sh)
 set -e
+
 cd "$(dirname "$0")"
-java -cp out sal7ly.App
+
+mvn -q dependency:build-classpath -Dmdep.outputFile=classpath.txt
+
+CP=$(cat classpath.txt)
+
+java -cp "target/classes:$CP" sal7ly.App
+
+rm -f classpath.txt

@@ -28,6 +28,13 @@ public class QuoteScreen extends JPanel {
 
     public interface Actions {
         void cancel();
+
+        /**
+         * The offer as the technician just sent it: price in pounds, arrival in
+         * minutes, and the note. The app stores it so it shows up in عروضي.
+         */
+        default void submitted(String price, String eta, String note) {
+        }
     }
 
     private final JTextField price = field();

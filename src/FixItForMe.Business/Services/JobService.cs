@@ -21,6 +21,28 @@ public class JobService(AppDbContext context) : IJobService
     public Task<JobDto> CompleteAsync(long requestId, long userId) =>
         ChangeStatusAsync(requestId, userId, RequestStatus.InProgress, RequestStatus.Completed);
 
+    public async Task<AssignedJobAddressDto> GetAssignedJobAddressAsync(
+    long requestId,
+    long technicianId)
+    {
+        var address = await context.AssignedJobAddresses
+            .AsNoTracking()
+            .FirstOrDefaultAsync(a =>
+                a.RequestId == requestId &&
+                a.TechnicianUserId == technicianId);
+
+        if (address is null)
+            throw new NotFoundException("Job address not found.");
+
+        return new AssignedJobAddressDto(
+            address.RequestId,
+            address.Street,
+            address.Details,
+            address.Latitude,
+            address.Longitude
+        );
+    }
+
     private async Task<JobDto> ChangeStatusAsync(
         long requestId, long userId, RequestStatus expectedFrom, RequestStatus to)
     {

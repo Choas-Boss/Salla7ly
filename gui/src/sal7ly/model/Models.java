@@ -42,6 +42,9 @@ public final class Models {
 
     // ---------------- Generic paging ----------------
 
+    public record CategoryDto(long id, String slug, String nameEn, String nameAr,
+                          boolean requiresLicense) {}
+
     public record PagedResult<T>(List<T> items, int total, int page, int pageSize) {}
 
     // ---------------- Admin ----------------

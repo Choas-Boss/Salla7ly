@@ -59,6 +59,15 @@ public class SelfTest {
         if (failed > 0) System.exit(1);
     }
 
+    private static sal7ly.ui.components.TopNav topNav(java.awt.Container page) {
+        for (java.awt.Component c : page.getComponents()) {
+            if (c instanceof sal7ly.ui.components.TopNav) {
+                return (sal7ly.ui.components.TopNav) c;
+            }
+        }
+        return null;
+    }
+
     private static void clickButton(java.awt.Container root, String text) {
         for (java.awt.Component component : root.getComponents()) {
             if (component instanceof javax.swing.JButton button && text.equals(button.getText())) {
