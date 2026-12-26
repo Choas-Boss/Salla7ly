@@ -114,4 +114,4 @@ public class AccountSettingsPanel extends JPanel {
             frame.setVisible(true);
         });
     }
-}
+}

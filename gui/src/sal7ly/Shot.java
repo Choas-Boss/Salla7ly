@@ -1,5 +1,8 @@
 package sal7ly;
 
+import sal7ly.api.MyOfferDto;
+import sal7ly.api.NotificationDto;
+import sal7ly.api.OfferDto;
 import sal7ly.ui.Theme;
 import sal7ly.ui.screens.DashboardScreen;
 import sal7ly.ui.screens.CoverageScreen;
@@ -17,6 +20,8 @@ import sal7ly.ui.screens.JobsHubScreen;
 import sal7ly.ui.screens.VerificationApprovedScreen;
 import sal7ly.ui.screens.JobDetailsScreen;
 import sal7ly.ui.screens.JobsScreen;
+import sal7ly.ui.screens.ClientOfferDetailsScreen;
+import sal7ly.ui.screens.OfferCompareScreen;
 import sal7ly.ui.screens.OfferDetailsScreen;
 import sal7ly.ui.screens.OffersScreen;
 import sal7ly.ui.screens.ProfileScreen;
@@ -86,16 +91,25 @@ public class Shot {
         add("04-emergency-quote", () -> App.compose(
                 new QuoteScreen(true, "تسريب مياه شديد من محبس الغسالة", () -> { }), "incoming", false, s -> { }));
 
-        add("05-offers", () -> App.compose(new OffersScreen(new OffersScreen.Actions() {
-            public void openOffer(String title) { }
-            public void filter(int index) { }
-        }), "offers", false, s -> { }));
+        add("05-offers", () -> App.compose(new OffersScreen(myOffers(), offersActions()),
+                "offers", false, s -> { }));
+
+        add("27-offers-empty", () -> App.compose(
+                new OffersScreen(new java.util.ArrayList<MyOfferDto>(), offersActions()),
+                "offers", false, s -> { }));
+
+        add("28-offers-loading", () -> App.compose(OffersScreen.loading(offersActions()),
+                "offers", false, s -> { }));
+
+        add("29-offers-error", () -> App.compose(OffersScreen.error(
+                "تعذر الوصول للسيرفر. اتأكد إن الـAPI شغال وحاول تاني.", offersActions()),
+                "offers", false, s -> { }));
 
         add("06-offer-details", () -> App.compose(
-                new OfferDetailsScreen("تسريب مياه تحت حوض المطبخ", new OfferDetailsScreen.Actions() {
-                    public void edit(String title) { }
-                    public boolean confirmWithdraw(String title) { return true; }
-                    public void withdraw(String title) { }
+                new OfferDetailsScreen(myOffers().get(0), new OfferDetailsScreen.Actions() {
+                    public void edit(MyOfferDto offer) { }
+                    public boolean confirmWithdraw(MyOfferDto offer) { return true; }
+                    public void withdraw(MyOfferDto offer) { }
                     public void back() { }
                 }), "offers", false, s -> { }));
 
@@ -171,10 +185,19 @@ public class Shot {
             public void back() { }
         }), "account", true, s -> { }));
 
-        add("21-notifications", () -> App.compose(new NotificationsScreen(new NotificationsScreen.Actions() {
-            public void open(sal7ly.State.Note note) { }
-            public void markAllRead() { }
-        }), "notes", false, s -> { }));
+        add("21-notifications", () -> App.compose(new NotificationsScreen(sampleNotes(),
+                notesActions()), "notes", false, s -> { }));
+
+        add("32-notifications-empty", () -> App.compose(
+                new NotificationsScreen(new java.util.ArrayList<NotificationDto>(), notesActions()),
+                "notes", false, s -> { }));
+
+        add("33-notifications-loading", () -> App.compose(NotificationsScreen.loading(notesActions()),
+                "notes", false, s -> { }));
+
+        add("34-notifications-error", () -> App.compose(NotificationsScreen.error(
+                "تعذر الوصول للسيرفر. اتأكد إن الـAPI شغال وحاول تاني.", notesActions()),
+                "notes", false, s -> { }));
 
         add("11-onboarding-identity", () -> App.compose(new IdentityScreen(new IdentityScreen.Actions() {
             public void next() { }
@@ -207,6 +230,123 @@ public class Shot {
             public void completeVerification() { }
             public void back() { }
         }), "account", false, s -> { }));
+
+        registerOffers();
+        registerClientOfferDetails();
+    }
+
+
+    /** The technician's own offers, as GET /api/offers/mine returns them. */
+    private static java.util.List<MyOfferDto> myOffers() {
+        java.util.List<MyOfferDto> rows = new java.util.ArrayList<MyOfferDto>();
+        rows.add(new MyOfferDto(1, 1, "تسريب مياه تحت حوض المطبخ", new java.math.BigDecimal("280"),
+                "Pending", "2026-12-25 14:40"));
+        rows.add(new MyOfferDto(2, 2, "تغيير محبس الغسالة", new java.math.BigDecimal("195"),
+                "Pending", "2026-12-24 18:15"));
+        rows.add(new MyOfferDto(3, 3, "تركيب سخان غاز", new java.math.BigDecimal("640"),
+                "Accepted", "2026-12-24 11:05"));
+        rows.add(new MyOfferDto(4, 4, "تسليك بالوعة الحمام", new java.math.BigDecimal("150"),
+                "Rejected", "2026-12-22 09:30"));
+        rows.add(new MyOfferDto(5, 5, "صيانة طلمبة مياه", new java.math.BigDecimal("420"),
+                "Withdrawn", "2026-12-21 16:20"));
+        return rows;
+    }
+
+    private static OffersScreen.Actions offersActions() {
+        return new OffersScreen.Actions() {
+            public void openOffer(MyOfferDto offer) { }
+            public void filter(int index) { }
+            public void retry() { }
+        };
+    }
+
+    /**
+     * Flow 6 - مقارنة العروض, in the four states the client can land on: data,
+     * after an accept, empty, loading and the error screen.
+     */
+    private static void registerOffers() {
+        final OfferCompareScreen.Actions actions = new OfferCompareScreen.Actions() {
+            public void openOffer(OfferDto offer) { }
+            public void accept(OfferDto offer) { }
+            public void back() { }
+            public void retry() { }
+        };
+
+        final java.util.List<OfferDto> pending = new java.util.ArrayList<OfferDto>();
+        pending.add(new OfferDto(1, 1, 101, "أحمد محمد", 4.8, new java.math.BigDecimal("250"), 2,
+                "هصلح التسريب وأراجع الوصلات، والمصنعية شاملة.", "Pending", "2026-12-23"));
+        pending.add(new OfferDto(2, 1, 102, "محمد علي", 4.5, new java.math.BigDecimal("200"), 3,
+                "صيانة كاملة للحوض.", "Pending", "2026-12-23"));
+        pending.add(new OfferDto(3, 1, 103, "محمود حسن", 4.9, new java.math.BigDecimal("300"), 1,
+                null, "Pending", "2026-12-23"));
+
+        add("22-offer-compare", () -> App.compose(
+                new OfferCompareScreen(pending, actions), "orders", false, s -> { }));
+
+        final java.util.List<OfferDto> decided = new java.util.ArrayList<OfferDto>();
+        decided.add(new OfferDto(1, 1, 101, "أحمد محمد", 4.8, new java.math.BigDecimal("250"), 2,
+                "هصلح التسريب وأراجع الوصلات.", "Rejected", "2026-12-23"));
+        decided.add(new OfferDto(2, 1, 102, "محمد علي", 4.5, new java.math.BigDecimal("200"), 3,
+                "صيانة كاملة للحوض.", "Accepted", "2026-12-23"));
+
+        add("23-offer-compare-decided", () -> App.compose(
+                new OfferCompareScreen(decided, actions), "orders", false, s -> { }));
+
+        add("24-offer-compare-empty", () -> App.compose(
+                new OfferCompareScreen(new java.util.ArrayList<OfferDto>(), actions), "orders", false, s -> { }));
+
+        add("25-offer-compare-loading", () -> App.compose(
+                OfferCompareScreen.loading(actions), "orders", false, s -> { }));
+
+        add("26-offer-compare-error", () -> App.compose(
+                OfferCompareScreen.error("تعذر الوصول للسيرفر. اتأكد إن الـAPI شغال وحاول تاني.", actions),
+                "orders", false, s -> { }));
+    }
+
+    /** Notifications, as GET /api/notifications returns them. */
+    private static java.util.List<NotificationDto> sampleNotes() {
+        java.util.List<NotificationDto> rows = new java.util.ArrayList<NotificationDto>();
+        rows.add(new NotificationDto(3, "offer_closed", 3L, 8L, "تم إغلاق عرضك",
+                "تم قبول عرض فني آخر على الطلب رقم 3.", false, false, "2026-12-26 01:10"));
+        rows.add(new NotificationDto(2, "offer_accepted", 3L, 4L, "تم قبول عرضك",
+                "تم قبول عرضك على الطلب رقم 3.", false, false, "2026-12-25 22:40"));
+        rows.add(new NotificationDto(1, "offer_received", 1L, 7L, "عرض جديد",
+                "وصلك عرض جديد من أحمد محمد على طلبك.", false, true, "2026-12-25 18:05"));
+        return rows;
+    }
+
+    private static NotificationsScreen.Actions notesActions() {
+        return new NotificationsScreen.Actions() {
+            public void open(NotificationDto note) { }
+            public void markAllRead() { }
+            public void retry() { }
+        };
+    }
+
+    /** Flow 7 - the client's offer details, with the breakdown rows and with the total alone. */
+    private static void registerClientOfferDetails() {
+        final OfferDto offer = new OfferDto(2, 1, 102, "محمد علي", 4.5, new java.math.BigDecimal("200"), 3,
+                "صيانة كاملة للحوض، والمصنعية شاملة.", "Pending", "2026-12-23",
+                new java.math.BigDecimal("150"), new java.math.BigDecimal("50"));
+
+        final ClientOfferDetailsScreen.Actions actions = new ClientOfferDetailsScreen.Actions() {
+            public void accept(OfferDto o) { }
+            public void backToCompare() { }
+            public void backToRequests() { }
+            public void openProfile(OfferDto o) { }
+        };
+
+        add("30-client-offer-details", () -> App.compose(new ClientOfferDetailsScreen(offer,
+                java.util.List.of(
+                        new ClientOfferDetailsScreen.Row("سعر الخدمة (المصنعية)", "150 ج.م"),
+                        new ClientOfferDetailsScreen.Row("قطع الغيار", "50 ج.م")),
+                actions, true), "orders", false, s -> { }));
+
+        add("31-client-offer-details-total", () -> App.compose(new ClientOfferDetailsScreen(
+                new OfferDto(3, 1, 103, "محمود حسن", 4.9, new java.math.BigDecimal("300"), 1, null,
+                        "Pending", "2026-12-23"),
+                java.util.List.<ClientOfferDetailsScreen.Row>of(), actions, false),
+                "orders", false, s -> { }));
     }
 
     private static void save(JPanel page, File out) throws Exception {

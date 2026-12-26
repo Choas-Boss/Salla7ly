@@ -65,4 +65,4 @@ public class TechnicianDialog extends JDialog
                 + "\nCategory IDs: " + p.categoryIds() + "\nCity IDs: " + p.cityIds()
                 + "\n\nBio:\n" + (p.bio() == null ? "-" : p.bio());
     }
-}
+}

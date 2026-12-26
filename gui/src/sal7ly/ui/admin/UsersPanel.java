@@ -95,4 +95,4 @@ public class UsersPanel extends JPanel
             pageLabel.setText("Page " + page + " / " + pages() + "  (" + total + " users)");
         }, err -> Async.error(this, err));
     }
-}
+}

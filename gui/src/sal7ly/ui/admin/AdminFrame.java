@@ -22,4 +22,4 @@ public class AdminFrame extends JFrame
         setSize(1000, 620);
         setLocationRelativeTo(null);
     }
-}
+}

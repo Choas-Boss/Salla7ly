@@ -491,7 +491,7 @@ public class LandingScreen extends JPanel {
             g2.setColor(BLUE);
             float cell = getWidth() / 5f;
             for (int i = 0; i < 5; i++) {
-                g2.fill(ReviewScreen.starPath(cell * i + cell / 2f, getHeight() / 2f, Math.min(cell, getHeight()) / 2f));
+                g2.fill(Ui.starPath(cell * i + cell / 2f, getHeight() / 2f, Math.min(cell, getHeight()) / 2f));
             }
             g2.dispose();
         }
@@ -530,7 +530,7 @@ public class LandingScreen extends JPanel {
             g2.setStroke(new BasicStroke(Math.max(1.4f, s * 0.07f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             float c = s / 2f;
             if ("STAR".equals(kind)) {
-                g2.fill(ReviewScreen.starPath(c, c, s * 0.28f));
+                g2.fill(Ui.starPath(c, c, s * 0.28f));
             } else if ("BOLT".equals(kind)) {
                 Path2D.Float p = new Path2D.Float();
                 p.moveTo(c + s * 0.06f, s * 0.2f);
@@ -560,4 +560,4 @@ public class LandingScreen extends JPanel {
             g2.dispose();
         }
     }
-}
+}

@@ -97,4 +97,4 @@ public class QueuePanel extends JPanel
             pageLabel.setText("Page " + page + " / " + pages() + "  (" + total + " pending)");
         }, err -> Async.error(this, err));
     }
-}
+}

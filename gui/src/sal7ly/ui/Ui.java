@@ -78,6 +78,24 @@ public final class Ui {
         g.fill(new Ellipse2D.Float(x + s * 0.40f, y + s * 0.90f, s * 0.20f, s * 0.20f));
     }
 
+    /**
+     * Five-point star used for ratings. Drawn, not typed: the design's U+2605 is not
+     * in IBM Plex Sans Arabic and came out as an empty box wherever it was used.
+     */
+    public static Path2D.Float starPath(float cx, float cy, float r) {
+        Path2D.Float p = new Path2D.Float();
+        float inner = r * 0.42f;
+        for (int i = 0; i < 10; i++) {
+            double angle = -Math.PI / 2 + i * Math.PI / 5;
+            float radius = (i % 2 == 0) ? r : inner;
+            float x = cx + (float) (Math.cos(angle) * radius);
+            float y = cy + (float) (Math.sin(angle) * radius);
+            if (i == 0) p.moveTo(x, y); else p.lineTo(x, y);
+        }
+        p.closePath();
+        return p;
+    }
+
     /** Warning triangle used on the emergency chip. */
     public static void warn(Graphics2D g, float x, float y, float s, Color c) {
         Path2D.Float p = new Path2D.Float();

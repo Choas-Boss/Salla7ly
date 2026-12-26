@@ -595,4 +595,4 @@ public class NewRequestPanel extends JPanel {
             frame.setVisible(true);
         });
     }
-}
+}

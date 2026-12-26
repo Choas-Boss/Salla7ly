@@ -85,7 +85,7 @@ public class TopNav extends JPanel {
         add(userChip);
 
         // bell + unread count
-        bell = new BellButton(State.I.unread());
+        bell = new BellButton(unreadOverride != null ? unreadOverride : State.I.unread());
         bell.addActionListener(e -> {
             if (onBell != null) {
                 onBell.run();
@@ -133,6 +133,13 @@ public class TopNav extends JPanel {
     }
 
     /** The name the bar is showing right now: the saved one, or what is being typed. */
+    /** The unread count from GET /api/notifications/unread-count; null falls back to State. */
+    private static Integer unreadOverride;
+
+    public static void setUnreadCount(Integer count) {
+        unreadOverride = count;
+    }
+
     private String displayName = State.I.name;
 
     /** Shows a name that has not been saved yet, so the bar keeps up with the field. */

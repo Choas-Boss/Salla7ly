@@ -188,4 +188,4 @@ public class JobTrackingScreen extends JPanel {
         l.setBounds(Theme.px(x), Theme.px(y), Theme.px(w), Theme.px(h));
         return l;
     }
-}
+}
