@@ -1,65 +1,53 @@
 package sal7ly.ui.screens;
 
-import sal7ly.api.JobsApi;
-import sal7ly.api.JobsApi.JobDto;
-import sal7ly.api.JobsApi.StatusHistoryDto;
 import sal7ly.ui.Theme;
-import sal7ly.ui.admin.Async;
 import sal7ly.ui.components.*;
 
 import javax.swing.*;
 import java.awt.*;
+import java.util.ArrayList;
 import java.util.List;
 
 public class JobTrackingScreen extends JPanel {
 
-    private final JobsApi jobsApi;
     private final int requestId;
-    private final boolean isTechnician;
-    private final TopNav.Listener router;
+    private boolean isTechnician;
     private final Runnable onOpenParts;
+
+    private String status = "Accepted"; // Accepted -> InProgress -> Completed
+    private final List<String> history = new ArrayList<>(List.of(
+            "✓  تم تأكيد الحجز (Accepted)  —  03:15 م"
+    ));
 
     private JLabel statusBadgeLabel;
     private JLabel detailsLabel;
     private JPanel timelinePanel;
-    private FlatButton startBtn, completeBtn, proposePartBtn, partsBtn;
+    private FlatButton startBtn, completeBtn, proposePartBtn, partsBtn, switchRoleBtn;
 
-    public JobTrackingScreen(JobsApi jobsApi, int requestId, boolean isTechnician,
-                             TopNav.Listener router, Runnable onOpenParts) {
-        this.jobsApi = jobsApi;
+    public JobTrackingScreen(int requestId, boolean isTechnician, Runnable onOpenParts) {
         this.requestId = requestId;
         this.isTechnician = isTechnician;
-        this.router = router;
         this.onOpenParts = onOpenParts;
 
         setLayout(null);
-        setBackground(Theme.PAGE);
-        setPreferredSize(new Dimension(Theme.px(Theme.WIDTH), Theme.px(Theme.HEIGHT)));
+        setOpaque(false);
 
         buildLayout();
-        loadJob();
+        renderJob();
     }
 
     private void buildLayout() {
-        TopNav nav = new TopNav(isTechnician ? "jobs" : "orders", !isTechnician, router);
-        nav.setBounds(0, 0, Theme.px(1440), Theme.px(69));
-        add(nav);
-
-        Footer footer = new Footer();
-        footer.setBounds(0, Theme.px(931), Theme.px(1440), Theme.px(93));
-        add(footer);
-
-        // Breadcrumb
-        add(lbl("متابعة الحجز #" + requestId, Theme.bold(12), Theme.INK, 1080, 100, 248, 22, JLabel.RIGHT));
+        add(lbl("لوحة المتابعة  ‹  متابعة الحجز #" + requestId, Theme.bold(12), Theme.INK, 980, 100, 348, 22, JLabel.RIGHT));
 
         // Navy Header Card
         RoundPanel banner = new RoundPanel(Theme.NAVY, null, 16);
         banner.setBounds(Theme.px(112), Theme.px(136), Theme.px(1216), Theme.px(140));
-        banner.add(lbl("متابعة حالة الطلب", Theme.bold(28), Color.WHITE, 780, 28, 396, 40, JLabel.RIGHT));
-        detailsLabel = lbl("جاري تحميل بيانات الطلب...", Theme.regular(14), Theme.CHIP, 400, 76, 776, 28, JLabel.RIGHT);
+        banner.add(lbl("تسريب مياه تحت حوض المطبخ", Theme.bold(28), Color.WHITE, 680, 28, 496, 40, JLabel.RIGHT));
+        detailsLabel = lbl("الفني: م. أحمد عبد الرحمن  ·  العميل: سارة محمود  ·  السعر المتفق عليه: 280 ج.م",
+                Theme.regular(14), Theme.CHIP, 400, 76, 776, 28, JLabel.RIGHT);
         banner.add(detailsLabel);
 
-        statusBadgeLabel = lbl("...", Theme.bold(14), Color.WHITE, 40, 48, 180, 36, JLabel.CENTER);
+        statusBadgeLabel = lbl("", Theme.bold(14), Color.WHITE, 40, 48, 180, 36, JLabel.CENTER);
         statusBadgeLabel.setOpaque(true);
         statusBadgeLabel.setBackground(new Color(0x1D4ED8));
         banner.add(statusBadgeLabel);
@@ -80,12 +68,20 @@ public class JobTrackingScreen extends JPanel {
         // Action Buttons
         startBtn = new FlatButton("بدء الشغل (Start Job)", FlatButton.Variant.PRIMARY, Theme.R_CTRL, 15);
         startBtn.setBounds(Theme.px(112), Theme.px(760), Theme.px(210), Theme.px(48));
-        startBtn.addActionListener(e -> runAction(() -> jobsApi.startJob(requestId)));
+        startBtn.addActionListener(e -> {
+            status = "InProgress";
+            history.add("✓  بدأ الفني الشغل (InProgress)  —  04:05 م");
+            renderJob();
+        });
         add(startBtn);
 
         completeBtn = new FlatButton("إنهاء الشغل (Complete)", FlatButton.Variant.PRIMARY, Theme.R_CTRL, 15);
         completeBtn.setBounds(Theme.px(112), Theme.px(760), Theme.px(210), Theme.px(48));
-        completeBtn.addActionListener(e -> runAction(() -> jobsApi.completeJob(requestId)));
+        completeBtn.addActionListener(e -> {
+            status = "Completed";
+            history.add("✓  تم إنهاء الشغل (Completed)  —  05:00 م");
+            renderJob();
+        });
         add(completeBtn);
 
         proposePartBtn = new FlatButton("إضافة قطعة غيار", FlatButton.Variant.SECONDARY, Theme.R_CTRL, 15);
@@ -98,59 +94,33 @@ public class JobTrackingScreen extends JPanel {
         partsBtn.addActionListener(e -> { if (onOpenParts != null) onOpenParts.run(); });
         add(partsBtn);
 
-        FlatButton refreshBtn = new FlatButton("تحديث", FlatButton.Variant.SECONDARY, Theme.R_CTRL, 15);
-        refreshBtn.setBounds(Theme.px(1208), Theme.px(760), Theme.px(120), Theme.px(48));
-        refreshBtn.addActionListener(e -> loadJob());
-        add(refreshBtn);
-    }
-
-    private void loadJob() {
-        Async.run(() -> jobsApi.getJob(requestId), this::renderJob, err -> Async.error(this, err));
-    }
-
-    private void runAction(java.util.function.Supplier<JobDto> call) {
-        setButtonsEnabled(false);
-        Async.run(call, job -> {
-            setButtonsEnabled(true);
-            renderJob(job);
-        }, err -> {
-            setButtonsEnabled(true);
-            Async.error(this, err);
+        switchRoleBtn = new FlatButton("", FlatButton.Variant.SECONDARY, Theme.R_CTRL, 14);
+        switchRoleBtn.setBounds(Theme.px(1088), Theme.px(760), Theme.px(240), Theme.px(48));
+        switchRoleBtn.addActionListener(e -> {
+            isTechnician = !isTechnician;
+            renderJob();
         });
+        add(switchRoleBtn);
     }
 
-    private void renderJob(JobDto job) {
-        statusBadgeLabel.setText(job.status());
-        detailsLabel.setText(String.format("%s  ·  الفني: %s  ·  السعر المتفق عليه: %.0f ج.م",
-                job.title() != null ? job.title() : "طلب #" + job.requestId(),
-                job.technicianName() != null ? job.technicianName() : "-",
-                job.acceptedPrice()));
+    private void renderJob() {
+        statusBadgeLabel.setText(status);
+        switchRoleBtn.setText(isTechnician ? "عرض كـ عميل (للتجربة)" : "عرض كـ فني (للتجربة)");
 
         timelinePanel.removeAll();
-        List<StatusHistoryDto> history = job.history();
-        if (history != null && !history.isEmpty()) {
-            for (StatusHistoryDto h : history) {
-                JLabel item = new JLabel(String.format("✓  %s  ←  %s   (%s)",
-                        h.fromStatus() == null ? "جديد" : h.fromStatus(),
-                        h.toStatus(),
-                        h.changedAt() != null ? h.changedAt() : ""), JLabel.RIGHT);
-                item.setFont(Theme.medium(15));
-                item.setForeground(Theme.INK);
-                item.setBorder(BorderFactory.createEmptyBorder(8, 0, 8, 0));
-                timelinePanel.add(item);
-            }
-        } else {
-            JLabel empty = new JLabel("الحالة الحالية: " + job.status(), JLabel.RIGHT);
-            empty.setFont(Theme.medium(15));
-            timelinePanel.add(empty);
+        for (String h : history) {
+            JLabel item = new JLabel(h, JLabel.RIGHT);
+            item.setFont(Theme.medium(16));
+            item.setForeground(Theme.INK);
+            item.setBorder(BorderFactory.createEmptyBorder(10, 0, 10, 0));
+            timelinePanel.add(item);
         }
         timelinePanel.revalidate();
         timelinePanel.repaint();
 
-        String st = job.status() == null ? "" : job.status();
-        startBtn.setVisible(isTechnician && "Accepted".equalsIgnoreCase(st));
-        completeBtn.setVisible(isTechnician && "InProgress".equalsIgnoreCase(st));
-        proposePartBtn.setVisible(isTechnician && "InProgress".equalsIgnoreCase(st));
+        startBtn.setVisible(isTechnician && "Accepted".equals(status));
+        completeBtn.setVisible(isTechnician && "InProgress".equals(status));
+        proposePartBtn.setVisible(isTechnician && "InProgress".equals(status));
         partsBtn.setVisible(!isTechnician);
     }
 
@@ -159,26 +129,15 @@ public class JobTrackingScreen extends JPanel {
         JTextField priceField = new JTextField();
         JTextField qtyField = new JTextField("1");
         Object[] msg = {"اسم القطعة:", nameField, "سعر الوحدة (ج.م):", priceField, "الكمية:", qtyField};
-
-        int ok = JOptionPane.showConfirmDialog(this, msg, "اقتراح قطعة غيار", JOptionPane.OK_CANCEL_OPTION);
-        if (ok != JOptionPane.OK_OPTION) return;
-
-        try {
-            String name = nameField.getText().trim();
-            double price = Double.parseDouble(priceField.getText().trim());
-            int qty = Integer.parseInt(qtyField.getText().trim());
-            Async.run(() -> jobsApi.proposePart(requestId, name, price, qty),
-                    part -> JOptionPane.showMessageDialog(this, "تم إرسال القطعة للعميل للموافقة"),
-                    err -> Async.error(this, err));
-        } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(this, "أدخل أرقام صحيحة للسعر والكمية");
+        if (JOptionPane.showConfirmDialog(this, msg, "اقتراح قطعة غيار", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
+            PartsApprovalScreen.MOCK_PARTS.add(new PartsApprovalScreen.PartItem(
+                    nameField.getText().trim().isEmpty() ? "قطعة جديدة" : nameField.getText().trim(),
+                    Double.parseDouble(priceField.getText().trim()),
+                    Integer.parseInt(qtyField.getText().trim()),
+                    "Proposed"
+            ));
+            JOptionPane.showMessageDialog(this, "تمت إضافة القطعة (حالتها Proposed) — تقدري تشوفيها في شاشة العميل!");
         }
-    }
-
-    private void setButtonsEnabled(boolean enabled) {
-        startBtn.setEnabled(enabled);
-        completeBtn.setEnabled(enabled);
-        proposePartBtn.setEnabled(enabled);
     }
 
     private static JLabel lbl(String text, Font f, Color c, int x, int y, int w, int h, int align) {
