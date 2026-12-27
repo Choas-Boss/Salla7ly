@@ -1,161 +1,700 @@
+
 package sal7ly.ui.screens;
+
+import sal7ly.State;
 import sal7ly.api.RequestDto;
 import sal7ly.ui.Theme;
 import sal7ly.ui.Ui;
 import sal7ly.ui.components.Card;
 import sal7ly.ui.components.FlatButton;
-import javax.swing.BorderFactory;
-import javax.swing.JButton;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTextArea;
-import java.awt.Color;
-import java.awt.Cursor;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
+import sal7ly.ui.components.StepCard;
+
+import javax.swing.*;
+import java.awt.*;
 import java.awt.geom.Path2D;
+
 /**
- * Client service rating screen ("تقييم الخدمة") and confirmation state.
+ * ReviewScreen supports two independent flows:
+ *
+ * 1. Technician onboarding review.
+ * 2. Client review submission after a completed repair request.
  */
 public class ReviewScreen extends JPanel {
     public interface Actions {
-        void submit(ReviewScreen from, int rating, String comment);
+
+        // Technician onboarding submission.
+        default void submit() {
+        }
+
         void back();
+
+        // Client review submission.
+        default void submit(ReviewScreen from, int rating, String comment) {
+            submit();
+        }
     }
-    private int rating = 5;
-    private FlatButton submitBtn;
-    private JLabel errorLabel;
+
+    private static final int CARD_X = 300;
+    private static final int CARD_WIDTH = 840;
+
+    private static final Color STAR_COLOR = new Color(0x2E90FA);
+
+    private JButton[] starButtons;
     private JTextArea commentArea;
-    private final JButton[] starButtons = new JButton[5];
-    public ReviewScreen(RequestDto request, Actions actions) {
-        this(request != null ? request.title : "", false, 5, "", actions);
+    private JButton submitButton;
+    private JLabel messageLabel;
+
+    private int selectedRating = 5;
+    private boolean busy;
+
+    // ---------------- Technician onboarding ----------------
+
+    /**
+     * Everything the technician collected, read from the shared State.
+     */
+    private static String[][] summary() {
+
+        return new String[][] {
+                {"الاسم", State.I.name},
+                {"الاختصاص", State.I.specialtiesLine()},
+                {"نطاق التغطية", State.I.coverageLine()},
+                {
+                        "طلبات الطوارئ",
+                        State.I.emergencyOptIn
+                                ? "مفتوح لطلبات الطوارئ"
+                                : "مقفول"
+                },
+                {"البطاقة الشخصية", State.I.cardMask},
+                {"المستندات", State.I.docsLine()},
+                {
+                        "الشهادات",
+                        State.I.certificates.isEmpty()
+                                ? "مفيش"
+                                : State.join(State.I.certificates, " · ")
+                }
+        };
     }
-    private ReviewScreen(String title, boolean sentMode, int initialRating, String initialComment, Actions actions) {
-        this.rating = initialRating > 0 ? initialRating : 5;
+
+    public ReviewScreen(Actions actions) {
+
         setLayout(null);
         setOpaque(false);
-        add(ScreenKit.label("طلباتي", Theme.medium(12), Theme.MUTED, 1275, 101, 54, 18, JLabel.RIGHT));
-        add(ScreenKit.label("‹", Theme.regular(14), new Color(0xB6BECC), 1256, 101, 12, 18, JLabel.CENTER));
-        add(ScreenKit.label("تقييم الخدمة", Theme.medium(12), Theme.INK, 1155, 101, 91, 18, JLabel.RIGHT));
+
+        StepCard step = new StepCard(
+                "راجع بياناتك قبل الإرسال",
+                6,
+                6
+        );
+
+        step.setBounds(
+                Theme.px(CARD_X),
+                Theme.px(135),
+                Theme.px(CARD_WIDTH),
+                Theme.px(104)
+        );
+
+        add(step);
+
+        add(ScreenKit.label(
+                "تسجيل فني",
+                Theme.medium(12),
+                Theme.MUTED,
+                1275, 101, 54, 18,
+                JLabel.RIGHT
+        ));
+
+        add(ScreenKit.label(
+                "‹",
+                Theme.regular(14),
+                new Color(0xB6BECC),
+                1256, 101, 12, 18,
+                JLabel.CENTER
+        ));
+
+        add(ScreenKit.label(
+                "المراجعة والإرسال",
+                Theme.medium(12),
+                Theme.INK,
+                1155, 101, 91, 18,
+                JLabel.RIGHT
+        ));
+
+        String[][] rows = summary();
+
         Card card = new Card();
-        card.setBounds(Theme.px(300), Theme.px(160), Theme.px(840), Theme.px(500));
+
+        card.setBounds(
+                Theme.px(CARD_X),
+                Theme.px(258),
+                Theme.px(CARD_WIDTH),
+                Theme.px(rows.length * 52 + 8)
+        );
+
         add(card);
-        if (sentMode) {
-            card.add(ScreenKit.label("تم إرسال تقييمك بنجاح", Theme.bold(24), Theme.NAVY, 40, 44, 760, 36, JLabel.RIGHT));
-            card.add(ScreenKit.label(title == null || title.isBlank() ? "شكراً لمشاركتك رأيك" : title,
-                    Theme.medium(15), Theme.MUTED, 40, 90, 760, 24, JLabel.RIGHT));
-            JPanel starsRow = new JPanel(null) {
-                @Override
-                protected void paintComponent(Graphics g) {
-                    super.paintComponent(g);
-                    Graphics2D g2 = (Graphics2D) g.create();
-                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    float cell = getWidth() / 5f;
-                    for (int i = 0; i < 5; i++) {
-                        g2.setColor(i < rating ? new Color(0xF59E0B) : Theme.LINE);
-                        g2.fill(starPath(cell * i + cell / 2f, getHeight() / 2f, Theme.px(16)));
-                    }
-                    g2.dispose();
-                }
-            };
-            starsRow.setOpaque(false);
-            starsRow.setBounds(Theme.px(580), Theme.px(140), Theme.px(220), Theme.px(44));
-            card.add(starsRow);
-            String shownComment = (initialComment == null || initialComment.isBlank())
-                    ? "بدون تعليق إضافي."
-                    : initialComment;
-            card.add(ScreenKit.label(shownComment, Theme.regular(15), Theme.INK, 40, 206, 760, 80, JLabel.RIGHT));
-            FlatButton backBtn = new FlatButton("رجوع لطلباتي", FlatButton.Variant.PRIMARY, Theme.R_CTRL, 15);
-            backBtn.setBounds(Theme.px(40), Theme.px(412), Theme.px(180), Theme.px(48));
-            backBtn.addActionListener(e -> actions.back());
-            card.add(backBtn);
-            return;
+
+        for (int i = 0; i < rows.length; i++) {
+
+            card.add(ScreenKit.label(
+                    rows[i][0] + ": " + safe(rows[i][1]),
+                    Theme.medium(15),
+                    Theme.INK,
+                    40,
+                    i * 52 + 16,
+                    780,
+                    24,
+                    JLabel.RIGHT
+            ));
+
+            if (i < rows.length - 1) {
+
+                JPanel line = new JPanel();
+
+                line.setBackground(Theme.LINE);
+
+                line.setBounds(
+                        Theme.px(20),
+                        Theme.px(i * 52 + 52),
+                        Theme.px(800),
+                        1
+                );
+
+                card.add(line);
+            }
         }
-        card.add(ScreenKit.label("قيّم الخدمة", Theme.bold(24), Theme.INK, 40, 32, 760, 36, JLabel.RIGHT));
-        card.add(ScreenKit.label(title == null || title.isBlank() ? "شاركنا تجربتك مع الفني" : title,
-                Theme.regular(14), Theme.MUTED, 40, 74, 760, 22, JLabel.RIGHT));
+
+        FlatButton submit = new FlatButton(
+                "إرسال للمراجعة",
+                FlatButton.Variant.PRIMARY,
+                Theme.R_CTRL,
+                15
+        );
+
+        submit.setBounds(
+                Theme.px(300),
+                Theme.px(672),
+                Theme.px(160),
+                Theme.px(48)
+        );
+
+        submit.addActionListener(e -> {
+            if (actions != null) {
+                actions.submit();
+            }
+        });
+
+        add(submit);
+
+        FlatButton back = new FlatButton(
+                "رجوع",
+                FlatButton.Variant.SECONDARY,
+                Theme.R_CTRL,
+                15
+        );
+
+        back.setBounds(
+                Theme.px(1060),
+                Theme.px(672),
+                Theme.px(80),
+                Theme.px(48)
+        );
+
+        back.addActionListener(e -> {
+            if (actions != null) {
+                actions.back();
+            }
+        });
+
+        add(back);
+
+        add(ScreenKit.label(
+                "لما تبعت، فريق التوثيق بيراجع البيانات. بتقدر تعدّل في أي وقت لحد ما تتبعت.",
+                Theme.regular(12),
+                Theme.MUTED,
+                300, 736, 840, 20,
+                JLabel.RIGHT
+        ));
+    }
+
+    // ---------------- Client review ----------------
+
+    /**
+     * Client review form for an existing repair request.
+     */
+    public ReviewScreen(RequestDto request, Actions actions) {
+
+        buildClientReview(
+                request == null
+                        ? "طلب الصيانة"
+                        : safe(request.title),
+                actions
+        );
+    }
+
+    private void buildClientReview(String requestTitle, Actions actions) {
+
+        setLayout(null);
+        setOpaque(false);
+
+        add(ScreenKit.label(
+                "الرئيسية",
+                Theme.medium(12),
+                Theme.MUTED,
+                1275, 101, 54, 18,
+                JLabel.RIGHT
+        ));
+
+        add(ScreenKit.label(
+                "‹",
+                Theme.regular(14),
+                new Color(0xB6BECC),
+                1256, 101, 12, 18,
+                JLabel.CENTER
+        ));
+
+        add(ScreenKit.label(
+                "تقييم الفني",
+                Theme.medium(12),
+                Theme.INK,
+                1155, 101, 91, 18,
+                JLabel.RIGHT
+        ));
+
+        add(ScreenKit.label(
+                "قيّم تجربتك",
+                Theme.bold(34),
+                Theme.INK,
+                300, 145, CARD_WIDTH, 48,
+                JLabel.RIGHT
+        ));
+
+        add(ScreenKit.label(
+                "رأيك بيساعد العملاء الآخرين على اختيار الفني المناسب.",
+                Theme.regular(15),
+                Theme.MUTED,
+                300, 200, CARD_WIDTH, 28,
+                JLabel.RIGHT
+        ));
+
+        Card card = new Card();
+
+        card.setBounds(
+                Theme.px(CARD_X),
+                Theme.px(250),
+                Theme.px(CARD_WIDTH),
+                Theme.px(360)
+        );
+
+        add(card);
+
+        card.add(ScreenKit.label(
+                "تقييم الطلب",
+                Theme.bold(18),
+                Theme.INK,
+                32, 24, 776, 30,
+                JLabel.RIGHT
+        ));
+
+        card.add(ScreenKit.label(
+                requestTitle,
+                Theme.medium(14),
+                Theme.MUTED,
+                32, 64, 776, 26,
+                JLabel.RIGHT
+        ));
+
+        // Rating stars.
+        JPanel ratingPanel = new JPanel(new FlowLayout(
+                FlowLayout.CENTER,
+                Theme.px(8),
+                0
+        ));
+
+        ratingPanel.setOpaque(false);
+
+        starButtons = new JButton[5];
+
         for (int i = 0; i < 5; i++) {
-            final int starValue = i + 1;
-            JButton star = new JButton() {
-                @Override
-                protected void paintComponent(Graphics g) {
-                    Graphics2D g2 = (Graphics2D) g.create();
-                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    g2.setColor(starValue <= rating ? new Color(0xF59E0B) : new Color(0xD1D5DB));
-                    g2.fill(starPath(getWidth() / 2f, getHeight() / 2f, Math.min(getWidth(), getHeight()) * 0.42f));
-                    g2.dispose();
-                }
-            };
-            star.setOpaque(false);
-            star.setContentAreaFilled(false);
-            star.setBorderPainted(false);
+
+            final int rating = i + 1;
+
+            JButton star = new JButton("★");
+
+            star.setFont(Theme.bold(34));
             star.setFocusPainted(false);
-            star.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            star.setBounds(Theme.px(540 + (4 - i) * 52), Theme.px(120), Theme.px(44), Theme.px(44));
+            star.setBorderPainted(false);
+            star.setContentAreaFilled(false);
+            star.setOpaque(false);
+
+            star.setCursor(Cursor.getPredefinedCursor(
+                    Cursor.HAND_CURSOR
+            ));
+
             star.addActionListener(e -> {
-                rating = starValue;
-                for (JButton b : starButtons) {
-                    if (b != null) b.repaint();
+
+                if (busy) {
+                    return;
                 }
+
+                selectedRating = rating;
+                updateRatingButtons();
             });
+
             starButtons[i] = star;
-            card.add(star);
+            ratingPanel.add(star);
         }
-        card.add(ScreenKit.label("تعليقك (اختياري)", Theme.medium(14), Theme.INK, 40, 186, 760, 22, JLabel.RIGHT));
+
+        ratingPanel.setBounds(
+                Theme.px(240),
+                Theme.px(110),
+                Theme.px(360),
+                Theme.px(55)
+        );
+
+        card.add(ratingPanel);
+
+        updateRatingButtons();
+
+        card.add(ScreenKit.label(
+                "اكتب تعليقك (اختياري)",
+                Theme.medium(14),
+                Theme.INK,
+                32, 180, 776, 25,
+                JLabel.RIGHT
+        ));
+
         commentArea = new JTextArea();
+
         commentArea.setFont(Theme.regular(14));
-        commentArea.setForeground(Theme.INK);
         commentArea.setLineWrap(true);
         commentArea.setWrapStyleWord(true);
-        commentArea.setComponentOrientation(java.awt.ComponentOrientation.RIGHT_TO_LEFT);
-        commentArea.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
-        JScrollPane scroll = new JScrollPane(commentArea);
-        scroll.setBounds(Theme.px(40), Theme.px(216), Theme.px(760), Theme.px(130));
-        scroll.setBorder(BorderFactory.createLineBorder(Theme.LINE));
-        card.add(scroll);
-        errorLabel = ScreenKit.label("", Theme.regular(13), Theme.EMERGENCY, 40, 358, 760, 22, JLabel.RIGHT);
-        card.add(errorLabel);
-        submitBtn = new FlatButton("إرسال التقييم", FlatButton.Variant.PRIMARY, Theme.R_CTRL, 15);
-        submitBtn.setBounds(Theme.px(40), Theme.px(412), Theme.px(180), Theme.px(48));
-        submitBtn.addActionListener(e -> {
-            showError("");
+        commentArea.setComponentOrientation(
+                ComponentOrientation.RIGHT_TO_LEFT
+        );
+
+        commentArea.setForeground(Theme.INK);
+        commentArea.setBackground(Theme.PAGE);
+        commentArea.setBorder(
+                BorderFactory.createEmptyBorder(10, 10, 10, 10)
+        );
+
+        JScrollPane commentScroll = new JScrollPane(commentArea);
+
+        commentScroll.setBorder(
+                BorderFactory.createLineBorder(Theme.LINE)
+        );
+
+        commentScroll.setBounds(
+                Theme.px(32),
+                Theme.px(210),
+                Theme.px(776),
+                Theme.px(90)
+        );
+
+        card.add(commentScroll);
+
+        messageLabel = ScreenKit.label(
+                " ",
+                Theme.regular(12),
+                Theme.EMERGENCY,
+                32, 312, 776, 22,
+                JLabel.RIGHT
+        );
+
+        card.add(messageLabel);
+
+        submitButton = new JButton();
+        // Use the shared styled button component.
+        FlatButton submit = new FlatButton(
+                "إرسال التقييم",
+                FlatButton.Variant.PRIMARY,
+                Theme.R_CTRL,
+                15
+        );
+
+        submitButton = submit;
+
+        submit.setBounds(
+                Theme.px(300),
+                Theme.px(650),
+                Theme.px(160),
+                Theme.px(48)
+        );
+
+        submit.addActionListener(e -> {
+
+            if (busy) {
+                return;
+            }
+
             setBusy(true);
-            actions.submit(this, rating, commentArea.getText().trim());
+
+            if (actions != null) {
+                actions.submit(
+                        this,
+                        selectedRating,
+                        commentArea.getText().trim()
+                );
+            } else {
+                setBusy(false);
+            }
         });
-        card.add(submitBtn);
-        FlatButton backBtn = new FlatButton("رجوع", FlatButton.Variant.SECONDARY, Theme.R_CTRL, 15);
-        backBtn.setBounds(Theme.px(700), Theme.px(412), Theme.px(100), Theme.px(48));
-        backBtn.addActionListener(e -> actions.back());
-        card.add(backBtn);
+
+        add(submit);
+
+        FlatButton back = new FlatButton(
+                "رجوع",
+                FlatButton.Variant.SECONDARY,
+                Theme.R_CTRL,
+                15
+        );
+
+        back.setBounds(
+                Theme.px(1060),
+                Theme.px(650),
+                Theme.px(80),
+                Theme.px(48)
+        );
+
+        back.addActionListener(e -> {
+
+            if (!busy && actions != null) {
+                actions.back();
+            }
+        });
+
+        add(back);
     }
-    public static ReviewScreen sent(String title, int rating, String comment, Actions actions) {
-        return new ReviewScreen(title, true, rating, comment, actions);
+
+    private void updateRatingButtons() {
+
+        if (starButtons == null) {
+            return;
+        }
+
+        for (int i = 0; i < starButtons.length; i++) {
+
+            starButtons[i].setForeground(
+                    i < selectedRating
+                            ? STAR_COLOR
+                            : Theme.MUTED
+            );
+        }
     }
+
+    // ---------------- Submission states ----------------
+
+    /**
+     * Called by ClientApp after the review has been saved successfully.
+     */
+    public static ReviewScreen sent(
+            String requestTitle,
+            int rating,
+            String comment,
+            Actions actions
+    ) {
+
+        return new ReviewScreen(
+                requestTitle,
+                rating,
+                comment,
+                actions
+        );
+    }
+
+    private ReviewScreen(
+            String requestTitle,
+            int rating,
+            String comment,
+            Actions actions
+    ) {
+
+        setLayout(null);
+        setOpaque(false);
+
+        add(ScreenKit.label(
+                "تقييم الفني",
+                Theme.medium(12),
+                Theme.INK,
+                1155, 101, 91, 18,
+                JLabel.RIGHT
+        ));
+
+        Card card = new Card();
+
+        card.setBounds(
+                Theme.px(CARD_X),
+                Theme.px(200),
+                Theme.px(CARD_WIDTH),
+                Theme.px(300)
+        );
+
+        add(card);
+
+        card.add(ScreenKit.label(
+                "تم إرسال تقييمك بنجاح",
+                Theme.bold(24),
+                Theme.NAVY,
+                32, 36, 776, 40,
+                JLabel.CENTER
+        ));
+
+        card.add(ScreenKit.label(
+                "شكرًا لمشاركتك رأيك في تجربتك.",
+                Theme.regular(15),
+                Theme.MUTED,
+                32, 90, 776, 26,
+                JLabel.CENTER
+        ));
+
+        card.add(ScreenKit.label(
+                "الطلب: " + safe(requestTitle),
+                Theme.medium(14),
+                Theme.INK,
+                32, 136, 776, 25,
+                JLabel.RIGHT
+        ));
+
+        card.add(ScreenKit.label(
+                "التقييم: " + "★".repeat(Math.max(0, Math.min(5, rating))),
+                Theme.bold(20),
+                STAR_COLOR,
+                32, 176, 776, 30,
+                JLabel.CENTER
+        ));
+
+        if (comment != null && !comment.isBlank()) {
+
+            card.add(ScreenKit.label(
+                    "تعليقك: " + comment,
+                    Theme.regular(13),
+                    Theme.MUTED,
+                    32, 224, 776, 38,
+                    JLabel.RIGHT
+            ));
+        }
+
+        FlatButton back = new FlatButton(
+                "العودة لطلباتي",
+                FlatButton.Variant.PRIMARY,
+                Theme.R_CTRL,
+                15
+        );
+
+        back.setBounds(
+                Theme.px(640),
+                Theme.px(550),
+                Theme.px(160),
+                Theme.px(48)
+        );
+
+        back.addActionListener(e -> {
+
+            if (actions != null) {
+                actions.back();
+            }
+        });
+
+        add(back);
+    }
+
+    // ---------------- Busy / error handling ----------------
+
+    /**
+     * Enables or disables the client review submission button.
+     */
     public void setBusy(boolean busy) {
-        if (submitBtn != null) {
-            submitBtn.setEnabled(!busy);
-            submitBtn.setText(busy ? "جاري الإرسال..." : "إرسال التقييم");
+
+        this.busy = busy;
+
+        if (submitButton != null) {
+
+            submitButton.setEnabled(!busy);
+
+            submitButton.setText(
+                    busy
+                            ? "جاري الإرسال..."
+                            : "إرسال التقييم"
+            );
+        }
+
+        if (messageLabel != null && busy) {
+            messageLabel.setText("جاري إرسال تقييمك...");
+            messageLabel.setForeground(Theme.MUTED);
         }
     }
+
+    /**
+     * Displays a submission error without closing the review screen.
+     */
     public void showError(String message) {
-        if (errorLabel != null) {
-            errorLabel.setText(message == null ? "" : message);
+
+        if (messageLabel != null) {
+
+            messageLabel.setText(
+                    message == null || message.isBlank()
+                            ? "تعذر إرسال التقييم. حاول مرة أخرى."
+                            : message
+            );
+
+            messageLabel.setForeground(Theme.EMERGENCY);
+
+            revalidate();
+            repaint();
+
+        } else {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    message,
+                    "خطأ",
+                    JOptionPane.ERROR_MESSAGE
+            );
         }
     }
-    public static Path2D.Float starPath(float cx, float cy, float r) {
+
+    // ---------------- Shared drawing utility ----------------
+
+    /**
+     * Creates a five-point star centered at (centerX, centerY).
+     * Used by LandingScreen for its rating artwork.
+     */
+    public static Shape starPath(
+            float centerX,
+            float centerY,
+            float radius
+    ) {
+
         Path2D.Float path = new Path2D.Float();
-        float inner = r * 0.42f;
+
         for (int i = 0; i < 10; i++) {
+
             double angle = -Math.PI / 2.0 + i * Math.PI / 5.0;
-            float radius = (i % 2 == 0) ? r : inner;
-            float x = cx + (float) (Math.cos(angle) * radius);
-            float y = cy + (float) (Math.sin(angle) * radius);
-            if (i == 0) path.moveTo(x, y);
-            else path.lineTo(x, y);
+
+            float currentRadius = (i % 2 == 0)
+                    ? radius
+                    : radius * 0.45f;
+
+            float x = centerX
+                    + (float) (Math.cos(angle) * currentRadius);
+
+            float y = centerY
+                    + (float) (Math.sin(angle) * currentRadius);
+
+            if (i == 0) {
+                path.moveTo(x, y);
+            } else {
+                path.lineTo(x, y);
+            }
         }
+
         path.closePath();
+
         return path;
+    }
+
+    // ---------------- Helpers ----------------
+
+    private static String safe(String value) {
+        return value == null ? "" : value;
     }
 }

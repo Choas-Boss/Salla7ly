@@ -1,71 +1,85 @@
+
 package sal7ly.api;
 
-import sal7ly.model.Models.JobPartDto;
-import sal7ly.model.Models.JobStatusHistoryItemDto;
-import sal7ly.model.Models.ProposePartRequest;
+import sal7ly.model.Models.*;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
- * Thin adapter for the job screens.
+ * Jobs API facade.
  *
- * ui/screens/JobTrackingScreen was written before ApiClient existed: it takes an int
- * request id, calls getJob/startJob/completeJob/proposePart, and reads its own two
- * records. This class keeps that shape and forwards to ApiClient, so the screen keeps
- * compiling and working without being rewritten.
+ * Keeps job-related operations grouped separately from the main ApiClient.
+ * ApiClient remains responsible for HTTP requests, authentication and JSON parsing.
  */
-public class JobsApi {
+public final class JobsApi {
 
-    /** One row of the job timeline, as the screen reads it. */
-    public record StatusHistoryDto(String fromStatus, String toStatus, String changedAt) { }
+    private final ApiClient api;
 
-    /** The job the screen renders. */
-    public record JobDto(
+    public JobsApi(ApiClient api) {
+        this.api = Objects.requireNonNull(api, "ApiClient cannot be null.");
+    }
+
+    // ---------------- Job tracking ----------------
+
+    public JobDto getJob(long requestId) {
+        return api.getJob(requestId);
+    }
+
+    public JobDto startJob(long requestId) {
+        return api.startJob(requestId);
+    }
+
+    public JobDto completeJob(long requestId) {
+        return api.completeJob(requestId);
+    }
+
+    // ---------------- Job parts ----------------
+
+    public JobCostSummaryDto getJobCostSummary(long requestId) {
+        return api.getJobCostSummary(requestId);
+    }
+
+    public AssignedJobAddressDto getAssignedJobAddress(long requestId) {
+        return api.getAssignedJobAddress(requestId);
+    }
+
+    public List<JobPartDto> getJobParts(long requestId) {
+        return api.getJobParts(requestId);
+    }
+
+    public JobPartDto proposePart(
             long requestId,
-            String title,
-            String status,
-            Long technicianId,
-            String technicianName,
-            Double acceptedPrice,
-            List<StatusHistoryDto> history
-    ) { }
-
-    private final ApiClient client;
-
-    public JobsApi(ApiClient client) {
-        this.client = client;
-    }
-
-    public JobDto getJob(int requestId) {
-        return map(client.getJob(requestId));
-    }
-
-    public JobDto startJob(int requestId) {
-        return map(client.startJob(requestId));
-    }
-
-    public JobDto completeJob(int requestId) {
-        return map(client.completeJob(requestId));
-    }
-
-    public JobPartDto proposePart(int requestId, String name, double unitPrice, int quantity) {
-        return client.proposePart(requestId, new ProposePartRequest(name, unitPrice, quantity));
-    }
-
-    private static JobDto map(sal7ly.model.Models.JobDto job) {
-        if (job == null) {
-            return null;
+            String name,
+            double unitPrice,
+            int quantity
+    ) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Part name is required.");
         }
 
-        List<StatusHistoryDto> history = new ArrayList<StatusHistoryDto>();
-        if (job.history() != null) {
-            for (JobStatusHistoryItemDto item : job.history()) {
-                history.add(new StatusHistoryDto(item.fromStatus(), item.toStatus(), item.changedAt()));
-            }
+        if (!Double.isFinite(unitPrice) || unitPrice <= 0) {
+            throw new IllegalArgumentException("Part price must be greater than zero.");
         }
 
-        return new JobDto(job.requestId(), job.title(), job.status(), job.technicianId(),
-                job.technicianName(), job.acceptedPrice(), history);
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Part quantity must be greater than zero.");
+        }
+
+        ProposePartRequest body = new ProposePartRequest(
+                name.trim(),
+                unitPrice,
+                quantity
+        );
+
+        return api.proposePart(requestId, body);
+    }
+
+    public JobPartDto decidePart(
+            long requestId,
+            long partId,
+            boolean approve
+    ) {
+        return api.decidePart(requestId, partId, approve);
     }
 }
