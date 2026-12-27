@@ -1,3 +1,4 @@
+
 package sal7ly.model;
 
 import java.util.List;
@@ -7,13 +8,19 @@ import java.util.List;
  * Property names intentionally match the JSON names returned by the API.
  */
 public final class Models {
+
     private Models() {}
 
     // ---------------- Authentication ----------------
 
-    // Kept as UserInfo (rather than UserInfoDto) for compatibility with the
-    // existing AdminFrame and other GUI classes.
-    public record UserInfo(long id, String fullName, String phone, String role) {}
+    // Kept as UserInfo (rather than UserInfoDto) for compatibility
+    // with the existing AdminFrame and other GUI classes.
+    public record UserInfo(
+            long id,
+            String fullName,
+            String phone,
+            String role
+    ) {}
 
     public record AuthResponse(
             String accessToken,
@@ -22,7 +29,10 @@ public final class Models {
             UserInfo user
     ) {}
 
-    public record LoginRequest(String phone, String password) {}
+    public record LoginRequest(
+            String phone,
+            String password
+    ) {}
 
     public record RegisterRequest(
             String fullName,
@@ -32,20 +42,37 @@ public final class Models {
             String role
     ) {}
 
-    public record VerifyOtpRequest(String phone, String code, String purpose) {}
+    public record VerifyOtpRequest(
+            String phone,
+            String code,
+            String purpose
+    ) {}
 
-    public record ResendOtpRequest(String phone, String purpose) {}
+    public record ResendOtpRequest(
+            String phone,
+            String purpose
+    ) {}
 
-    public record RefreshRequest(String refreshToken) {}
+    public record RefreshRequest(
+            String refreshToken
+    ) {}
 
-    public record ResetPasswordRequest(String phone, String code, String newPassword) {}
+    public record ResetPasswordRequest(
+            String phone,
+            String code,
+            String newPassword
+    ) {}
+
 
     // ---------------- Generic paging ----------------
 
-    public record CategoryDto(long id, String slug, String nameEn, String nameAr,
-                          boolean requiresLicense) {}
+    public record PagedResult<T>(
+            List<T> items,
+            int total,
+            int page,
+            int pageSize
+    ) {}
 
-    public record PagedResult<T>(List<T> items, int total, int page, int pageSize) {}
 
     // ---------------- Admin ----------------
 
@@ -91,10 +118,17 @@ public final class Models {
             String createdAt
     ) {}
 
-    public record ReviewBody(boolean approve, String rejectionReason) {}
+    public record ReviewBody(
+            boolean approve,
+            String rejectionReason
+    ) {}
 
     // Used by both SetAccountStatusDto and SetVerificationStatusDto.
-    public record StatusBody(String status, String reason) {}
+    public record StatusBody(
+            String status,
+            String reason
+    ) {}
+
 
     // ---------------- Catalog ----------------
 
@@ -113,6 +147,7 @@ public final class Models {
             String description,
             Double startingPrice
     ) {}
+
 
     // ---------------- Client requests ----------------
 
@@ -168,7 +203,10 @@ public final class Models {
             String createdAt
     ) {}
 
-    public record CancelRequestDto(String reason) {}
+    public record CancelRequestDto(
+            String reason
+    ) {}
+
 
     // ---------------- Emergency ----------------
 
@@ -197,9 +235,14 @@ public final class Models {
             int estimatedArrivalMinutes
     ) {}
 
+
     // ---------------- Reviews ----------------
 
-    public record CreateReviewRequest(long requestId, int rating, String comment) {}
+    public record CreateReviewRequest(
+            long requestId,
+            int rating,
+            String comment
+    ) {}
 
     public record ReviewDto(
             long id,
@@ -209,6 +252,7 @@ public final class Models {
             String createdAt
     ) {}
 
+
     // ---------------- Technician ----------------
 
     public record UpdateTechnicianProfileDto(
@@ -217,7 +261,10 @@ public final class Models {
             boolean acceptsEmergencies
     ) {}
 
-    public record UpdateCoverageDto(List<Long> categoryIds, List<Long> cityIds) {}
+    public record UpdateCoverageDto(
+            List<Long> categoryIds,
+            List<Long> cityIds
+    ) {}
 
     public record OpenRequestFeedItemDto(
             long id,
@@ -230,6 +277,7 @@ public final class Models {
             boolean isEmergency,
             String createdAt
     ) {}
+
 
     // ---------------- Jobs and parts ----------------
 
@@ -277,7 +325,13 @@ public final class Models {
             String decidedAt
     ) {}
 
-    public record ProposePartRequest(String name, double unitPrice, int quantity) {}
+    public record ProposePartRequest(
+            String name,
+            double unitPrice,
+            int quantity
+    ) {}
 
-    public record DecidePartRequest(boolean approve) {}
+    public record DecidePartRequest(
+            boolean approve
+    ) {}
 }
