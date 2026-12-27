@@ -123,7 +123,7 @@ public class QueuePanel extends JPanel {
     private DocumentQueueItem selected() {
         int selectedRow = table.getSelectedRow();
         if (selectedRow < 0) {
-            JOptionPane.showMessageDialog(this, "Select a submission first.");
+            sal7ly.ui.components.AppDialog.showMessageDialog(this, "Select a submission first.");
             return null;
         }
         int modelRow = table.convertRowIndexToModel(selectedRow);

@@ -223,7 +223,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
                 } catch (Exception ex) {
                     if (landingScreen != null) landingScreen.setCategories(List.of());
                     if (openRequestAfterCatalogLoad) {
-                        JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex),
+                        sal7ly.ui.components.AppDialog.showMessageDialog(frame, ErrorHandler.messageOf(ex),
                                 "تعذر تحميل الأقسام", JOptionPane.ERROR_MESSAGE);
                     }
                 } finally {
@@ -287,16 +287,16 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
                     catalogCategories = lookup.categories() == null ? List.of() : lookup.categories();
                     if (landingScreen != null) landingScreen.setCategories(catalogCategories);
                     if (catalogCategories.isEmpty()) {
-                        JOptionPane.showMessageDialog(frame, "لا توجد أقسام متاحة لطلب الطوارئ.");
+                        sal7ly.ui.components.AppDialog.showMessageDialog(frame, "لا توجد أقسام متاحة لطلب الطوارئ.");
                         return;
                     }
                     List<CategoryDto> cats = catalogCategories;
                     show(() -> new sal7ly.ui.screens.EmergencyRequestScreen(cats, lookup.services(),
                             ClientApp.this::sendEmergency), "emergency");
                 } catch (NumberFormatException ex) {
-                    JOptionPane.showMessageDialog(frame, "اكتب Latitude وLongitude كأرقام صحيحة.");
+                    sal7ly.ui.components.AppDialog.showMessageDialog(frame, "اكتب Latitude وLongitude كأرقام صحيحة.");
                 } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex),
+                    sal7ly.ui.components.AppDialog.showMessageDialog(frame, ErrorHandler.messageOf(ex),
                             "تعذر تحميل بيانات الطوارئ", JOptionPane.ERROR_MESSAGE);
                 }
             }
@@ -305,7 +305,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
 
     private void sendEmergency(sal7ly.ui.screens.EmergencyRequestScreen.Form form) {
         if (CITY_ID == null) {
-            JOptionPane.showMessageDialog(frame, "City ID is missing (-Dsal7ly.cityId).");
+            sal7ly.ui.components.AppDialog.showMessageDialog(frame, "City ID is missing (-Dsal7ly.cityId).");
             return;
         }
         sal7ly.model.Models.CreateRepairRequestDto body = new sal7ly.model.Models.CreateRepairRequestDto(
@@ -319,7 +319,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
                     show(() -> new sal7ly.ui.screens.EmergencySentScreen(id, ClientApp.this::loadRequests,
                             ClientApp.this::goLanding), "emergency");
                 } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex),
+                    sal7ly.ui.components.AppDialog.showMessageDialog(frame, ErrorHandler.messageOf(ex),
                             "\u0641\u0634\u0644 \u0627\u0644\u0625\u0631\u0633\u0627\u0644", JOptionPane.ERROR_MESSAGE);
                 }
             }
@@ -332,7 +332,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
             @Override protected void done() {
                 try {
                     EmergencyRequestDto result = get();
-                    int choice = JOptionPane.showConfirmDialog(frame,
+                    int choice = sal7ly.ui.components.AppDialog.showConfirmDialog(frame,
                             "تم إرسال طلب الطوارئ. رقم الطلب: " + result.id()
                                     + "\nالحالة: " + statusArabic(result.status())
                                     + "\nهل تريد تحديث تفاصيل الطلب من السيرفر؟",
@@ -341,7 +341,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
                         loadEmergencyDetails(result.id());
                     }
                 } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex),
+                    sal7ly.ui.components.AppDialog.showMessageDialog(frame, ErrorHandler.messageOf(ex),
                             "فشل إرسال طلب الطوارئ", JOptionPane.ERROR_MESSAGE);
                 }
             }
@@ -356,7 +356,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
             @Override protected void done() {
                 try {
                     EmergencyRequestDto details = get();
-                    JOptionPane.showMessageDialog(frame,
+                    sal7ly.ui.components.AppDialog.showMessageDialog(frame,
                             "رقم الطلب: " + details.id()
                                     + "\nالحالة: " + statusArabic(details.status())
                                     + "\nالوصف: " + safe(details.description())
@@ -364,7 +364,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
                                     + "\nتاريخ الإنشاء: " + safe(details.createdAt()),
                             "تفاصيل طلب الطوارئ", JOptionPane.INFORMATION_MESSAGE);
                 } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex),
+                    sal7ly.ui.components.AppDialog.showMessageDialog(frame, ErrorHandler.messageOf(ex),
                             "تعذر تحميل تفاصيل الطوارئ", JOptionPane.ERROR_MESSAGE);
                 }
             }
@@ -475,9 +475,10 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
     public void resetPassword(AuthScreen from, String code, String newPassword) {
         run(from, () -> {
             api.resetPassword(new ResetPasswordRequest(pendingPhone, code, newPassword));
+            api.clearSession();
             return Boolean.TRUE;
         }, ignored -> {
-            JOptionPane.showMessageDialog(frame, "تم تغيير كلمة المرور بنجاح. سجّل الدخول الآن.",
+            sal7ly.ui.components.AppDialog.showMessageDialog(frame, "تم تغيير كلمة المرور بنجاح. سجّل الدخول الآن.",
                     "تم بنجاح", JOptionPane.INFORMATION_MESSAGE);
             goLogin();
         });
@@ -499,7 +500,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
                 from.setBusy(false);
                 try {
                     get();
-                    JOptionPane.showMessageDialog(frame, "تم طلب إرسال كود جديد.",
+                    sal7ly.ui.components.AppDialog.showMessageDialog(frame, "تم طلب إرسال كود جديد.",
                             "إعادة إرسال الكود", JOptionPane.INFORMATION_MESSAGE);
                 } catch (Exception ex) {
                     from.showError(ErrorHandler.messageOf(ex));
@@ -512,8 +513,9 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
 
     private void onLoggedIn(AuthResponse auth) {
         currentUser = auth;
+        accountName = null;
         if (auth == null || auth.user() == null) {
-            JOptionPane.showMessageDialog(frame,
+            sal7ly.ui.components.AppDialog.showMessageDialog(frame,
                     "استجابة تسجيل الدخول لا تحتوي على بيانات المستخدم.",
                     "استجابة غير مكتملة", JOptionPane.WARNING_MESSAGE);
             api.clearSession();
@@ -521,7 +523,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
             return;
         }
         if (!"Client".equals(auth.user().role())) {
-            JOptionPane.showMessageDialog(frame,
+            sal7ly.ui.components.AppDialog.showMessageDialog(frame,
                     "هذا التطبيق مخصص لحساب العميل. لتشغيل حساب الفني افتح تطبيق الفني وسجّل الدخول هناك.",
                     "نوع الحساب غير مناسب", JOptionPane.WARNING_MESSAGE);
             api.clearSession();
@@ -544,14 +546,14 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
 
         @Override
         public void openOffers(RequestDto request) {
-            JOptionPane.showMessageDialog(frame,
+            sal7ly.ui.components.AppDialog.showMessageDialog(frame,
                     "عرض العروض غير متاح حاليًا؛ الـBackend لا يوفّر Offers API في Swagger الحالي.",
                     "العروض غير متاحة", JOptionPane.INFORMATION_MESSAGE);
         }
 
         @Override
         public void cancelRequest(RequestDto request) {
-            int choice = JOptionPane.showConfirmDialog(frame,
+            int choice = sal7ly.ui.components.AppDialog.showConfirmDialog(frame,
                     "هل تريد إلغاء الطلب رقم " + request.id + "؟", "تأكيد الإلغاء",
                     JOptionPane.YES_NO_OPTION);
             if (choice != JOptionPane.YES_OPTION) return;
@@ -563,10 +565,10 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
                 @Override protected void done() {
                     try {
                         get();
-                        JOptionPane.showMessageDialog(frame, "تم إلغاء الطلب.");
+                        sal7ly.ui.components.AppDialog.showMessageDialog(frame, "تم إلغاء الطلب.");
                         loadRequests();
                     } catch (Exception ex) {
-                        JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex),
+                        sal7ly.ui.components.AppDialog.showMessageDialog(frame, ErrorHandler.messageOf(ex),
                                 "تعذر إلغاء الطلب", JOptionPane.ERROR_MESSAGE);
                     }
                 }
@@ -592,7 +594,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
                                 statusArabic(details.status()), safe(details.description()),
                                 street, building, ClientApp.this::loadRequests), "orders");
                     } catch (Exception ex) {
-                        JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex),
+                        sal7ly.ui.components.AppDialog.showMessageDialog(frame, ErrorHandler.messageOf(ex),
                                 "تعذر تحميل الطلب", JOptionPane.ERROR_MESSAGE);
                     }
                 }
@@ -610,11 +612,68 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
         }
     };
 
+    private String accountName;
+
+    private void changePassword() {
+        int choice = sal7ly.ui.components.AppDialog.showConfirmDialog(frame,
+                "\u0647\u0646\u0628\u0639\u062a \u0643\u0648\u062f \u062a\u0623\u0643\u064a\u062f \u0639\u0644\u0649 \u0645\u0648\u0628\u0627\u064a\u0644\u0643\u060c \u0646\u0643\u0645\u0644\u061f", "",
+                JOptionPane.YES_NO_OPTION);
+        if (choice != JOptionPane.YES_OPTION) return;
+        String phone = currentUser.user().phone();
+        new SwingWorker<Boolean, Void>() {
+            @Override protected Boolean doInBackground() {
+                api.resendOtp(new ResendOtpRequest(phone, "ResetPassword"));
+                return Boolean.TRUE;
+            }
+            @Override protected void done() {
+                try {
+                    get();
+                    pendingPhone = phone;
+                    goVerifyRecovery();
+                } catch (Exception ex) {
+                    sal7ly.ui.components.AppDialog.showMessageDialog(frame, ErrorHandler.messageOf(ex));
+                }
+            }
+        }.execute();
+    }
+
+    private void openEditAccount() {
+        new SwingWorker<ApiClient.AccountInfo, Void>() {
+            @Override protected ApiClient.AccountInfo doInBackground() { return api.getAccount(); }
+            @Override protected void done() {
+                try {
+                    var info = get();
+                    show(() -> new sal7ly.ui.screens.EditAccountScreen(info.fullName(), info.email(),
+                            ClientApp.this::saveAccount, () -> onNavigate("account")), "account");
+                } catch (Exception ex) {
+                    sal7ly.ui.components.AppDialog.showMessageDialog(frame, ErrorHandler.messageOf(ex));
+                }
+            }
+        }.execute();
+    }
+
+    private void saveAccount(String name, String email) {
+        new SwingWorker<ApiClient.AccountInfo, Void>() {
+            @Override protected ApiClient.AccountInfo doInBackground() {
+                return api.updateAccount(new ApiClient.AccountInfo(name, email));
+            }
+            @Override protected void done() {
+                try {
+                    accountName = get().fullName();
+                    onNavigate("account");
+                } catch (Exception ex) {
+                    sal7ly.ui.components.AppDialog.showMessageDialog(frame, ErrorHandler.messageOf(ex));
+                }
+            }
+        }.execute();
+    }
+
     private void loadRequests() {
         show(RequestsScreen::loading, "orders");
         new SwingWorker<List<RequestDto>, Void>() {
             @Override
             protected List<RequestDto> doInBackground() {
+                try { Thread.sleep(1500); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
                 PagedResult<RepairRequestSummaryDto> result = api.getClientRequests(1, 100);
                 List<RequestDto> requests = new ArrayList<>();
                 if (result != null && result.items() != null) {
@@ -628,6 +687,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
             @Override
             protected void done() {
                 try {
+                    if (!"orders".equals(section)) return;
                     List<RequestDto> requests = get();
                     show(() -> new RequestsScreen(requests, requestActions), "orders");
                 } catch (Exception ex) {
@@ -744,8 +804,9 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
             loadRequests();
         } else if ("account".equals(key)) {
             var user = currentUser.user();
-            show(() -> new sal7ly.ui.screens.AccountSettingsPanel(user.fullName(), user.phone(), () -> api.getClientRequests(1, 100), () -> {
-                int choice = JOptionPane.showConfirmDialog(frame,
+            show(() -> new sal7ly.ui.screens.AccountSettingsPanel(accountName != null ? accountName : user.fullName(), user.phone(), () -> api.getClientRequests(1, 100),
+                    () -> api.getAccount().email(), ClientApp.this::openEditAccount, ClientApp.this::changePassword, () -> {
+                int choice = sal7ly.ui.components.AppDialog.showConfirmDialog(frame,
                         "\u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062e\u0631\u0648\u062c\u061f", "",
                         JOptionPane.YES_NO_OPTION);
                 if (choice == JOptionPane.YES_OPTION) {
@@ -760,7 +821,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
     }
 
     private void later(String what, String owner) {
-        JOptionPane.showMessageDialog(frame,
+        sal7ly.ui.components.AppDialog.showMessageDialog(frame,
                 what + " غير متصلة بالـBackend حاليًا. المسؤول عن استكمالها: " + owner,
                 "غير متاحة حاليًا", JOptionPane.INFORMATION_MESSAGE);
     }

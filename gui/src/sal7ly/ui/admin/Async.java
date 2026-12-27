@@ -56,6 +56,6 @@ public final class Async {
         content.add(title, BorderLayout.NORTH);
         content.add(details, BorderLayout.CENTER);
 
-        JOptionPane.showMessageDialog(parent, content, "Fix It for Me", JOptionPane.ERROR_MESSAGE);
+        sal7ly.ui.components.AppDialog.showMessageDialog(parent, content, "Fix It for Me", JOptionPane.ERROR_MESSAGE);
     }
 }

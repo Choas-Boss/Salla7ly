@@ -251,7 +251,7 @@ public class ErrorScreenPanel extends JPanel {
             );
 
             ErrorScreenPanel panel = new ErrorScreenPanel(
-                    () -> JOptionPane.showMessageDialog(
+                    () -> sal7ly.ui.components.AppDialog.showMessageDialog(
                             frame,
                             "Retry clicked!"
                     )

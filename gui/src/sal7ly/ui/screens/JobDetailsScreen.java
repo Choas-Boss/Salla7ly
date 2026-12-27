@@ -80,7 +80,7 @@ public class JobDetailsScreen extends BaseScreen {
 
         FlatButton call = new FlatButton("اتصل بالعميل", FlatButton.Variant.SECONDARY, Theme.R_CTRL, 14);
         call.setBounds(Theme.px(24), Theme.px(170), Theme.px(180), Theme.px(44));
-        call.addActionListener(e -> JOptionPane.showMessageDialog(this,
+        call.addActionListener(e -> sal7ly.ui.components.AppDialog.showMessageDialog(this,
                 "الرقم ظاهر في الكارت. الاتصال نفسه مش مربوط بتطبيق المكالمات لسه.",
                 "اتصال", JOptionPane.INFORMATION_MESSAGE));
         client.add(call);

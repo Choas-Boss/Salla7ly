@@ -19,7 +19,8 @@ public class AccountSettingsPanel extends JPanel {
     private final JLabel categories;
 
     public AccountSettingsPanel(String name, String phone,
-                                Supplier<PagedResult<RepairRequestSummaryDto>> requests, Runnable logout) {
+                                Supplier<PagedResult<RepairRequestSummaryDto>> requests, java.util.function.Supplier<String> email,
+                                Runnable edit, Runnable password, Runnable logout) {
         setLayout(null);
         setOpaque(false);
 
@@ -29,7 +30,7 @@ public class AccountSettingsPanel extends JPanel {
                 Theme.bold(26), Theme.INK, 336, 134, 768, 40);
 
         RoundPanel card = new RoundPanel(Theme.SURFACE, Theme.LINE, 12);
-        place(this, card, 336, 187, 768, 290);
+        place(this, card, 336, 187, 768, 330);
         row(card, 0, "\u0627\u0644\u0627\u0633\u0645", name);
         row(card, 1, "\u0631\u0642\u0645 \u0627\u0644\u0645\u0648\u0628\u0627\u064a\u0644", phone);
         city = row(card, 2, "\u0645\u062f\u064a\u0646\u0629 \u0622\u062e\u0631 \u0637\u0644\u0628", "...");
@@ -37,10 +38,33 @@ public class AccountSettingsPanel extends JPanel {
         categories = row(card, 4, "\u0623\u0642\u0633\u0627\u0645 \u0637\u0644\u0628\u0627\u062a\u0643", "...");
         row(card, 5, "\u062d\u0627\u0644\u0629 \u0627\u0644\u062d\u0633\u0627\u0628", "\u0646\u0634\u0637");
 
+        JLabel mail = row(card, 6, "\u0627\u0644\u0628\u0631\u064a\u062f \u0627\u0644\u0625\u0644\u0643\u062a\u0631\u0648\u0646\u064a", "...");
+        new SwingWorker<String, Void>() {
+            @Override protected String doInBackground() { return email.get(); }
+            @Override protected void done() {
+                try {
+                    String value = get();
+                    mail.setText(value == null || value.isBlank() ? "-" : value);
+                } catch (Exception ex) {
+                    mail.setText("-");
+                }
+            }
+        }.execute();
+
+        JButton change = new FlatButton("\u062a\u0639\u062f\u064a\u0644 \u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a",
+                FlatButton.Variant.PRIMARY, Theme.R_CTRL, 15);
+        change.addActionListener(e -> edit.run());
+        place(this, change, 336, 540, 768, 50);
+
         JButton out = new FlatButton("\u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062e\u0631\u0648\u062c",
                 FlatButton.Variant.DANGER, Theme.R_CTRL, 15);
         out.addActionListener(e -> logout.run());
-        place(this, out, 336, 505, 768, 50);
+        place(this, out, 336, 660, 768, 50);
+
+        JButton secret = new FlatButton("\u062a\u063a\u064a\u064a\u0631 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631",
+                FlatButton.Variant.SECONDARY, Theme.R_CTRL, 15);
+        secret.addActionListener(e -> password.run());
+        place(this, secret, 336, 600, 768, 50);
 
         load(requests);
     }
