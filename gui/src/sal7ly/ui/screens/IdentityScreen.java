@@ -41,9 +41,9 @@ public class IdentityScreen extends JPanel {
         card.setBounds(Theme.px(300), Theme.px(258), Theme.px(840), Theme.px(126));
         add(card);
 
-        card.add(ScreenKit.label("رقم البطاقة: •••• •••• •••• 1234", Theme.medium(17), Theme.INK, 40, 26, 780, 26, JLabel.RIGHT));
+        card.add(ScreenKit.label("رقم البطاقة: " + sal7ly.State.I.cardMask, Theme.medium(17), Theme.INK, 40, 26, 780, 26, JLabel.RIGHT));
 
-        card.add(ScreenKit.label("الاسم على البطاقة: م. أحمد عبد الرحمن", Theme.medium(16), Theme.INK, 40, 76, 780, 24, JLabel.RIGHT));
+        card.add(ScreenKit.label("الاسم على البطاقة: " + sal7ly.State.I.cardHolder, Theme.medium(16), Theme.INK, 40, 76, 780, 24, JLabel.RIGHT));
 
         add(ScreenKit.label("بيانات مشفّرة، والتوثيق بيوصّل بس هو اللي بيقراها.",
                 Theme.regular(12), Theme.MUTED, 300, 402, 840, 20, JLabel.RIGHT));

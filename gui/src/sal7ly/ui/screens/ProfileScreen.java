@@ -76,8 +76,8 @@ public class ProfileScreen extends JPanel {
         add(label("النبذة", Theme.medium(14), Theme.MUTED, 1080, 324, 35, 24, JLabel.RIGHT));
         addField(bio, 325, 324, 740, 34);
 
-        add(label("سنوات الخبرة", Theme.medium(14), Theme.MUTED, 1080, 370, 130, 24, JLabel.RIGHT));
-        addField(yearsExperience, 820, 370, 245, 34);
+                add(label("سنوات الخبرة", Theme.medium(14), Theme.MUTED, 985, 370, 130, 24, JLabel.RIGHT));
+        addField(yearsExperience, 725, 370, 245, 34);
 
         add(label("معرّفات التخصصات (Category IDs مفصولة بفاصلة)", Theme.medium(12), Theme.MUTED,
                 700, 420, 415, 22, JLabel.RIGHT));
