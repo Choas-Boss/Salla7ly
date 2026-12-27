@@ -1,6 +1,11 @@
 package sal7ly.ui.screens;
 
 import sal7ly.ui.Theme;
+import sal7ly.model.Models.CategoryDto;
+import sal7ly.model.Models.ServiceDto;
+import sal7ly.model.Models.CreateRepairRequestDto;
+import sal7ly.model.Models.RequestAddressDto;
+import sal7ly.model.Models.RepairRequestDetailsDto;
 import sal7ly.ui.components.*;
 
 import javax.swing.*;
@@ -15,30 +20,68 @@ import java.util.List;
 /** New request flow. All numbers are design pixels of the 1440x1024 frame. */
 public class NewRequestPanel extends JPanel {
 
-    public record RequestData(String category, String description, List<File> photos,
+    public record RequestData(long categoryId, String category, String description, List<File> photos,
                               String address, String urgency) {}
+
+    @FunctionalInterface
+    public interface CatalogActions {
+        List<ServiceDto> getServices(long categoryId) throws Exception;
+        default ServiceDto getService(int serviceId) throws Exception { return null; }
+    }
+
+    @FunctionalInterface
+    public interface RequestActions {
+        RepairRequestDetailsDto create(CreateRepairRequestDto request) throws Exception;
+    }
 
     private static final String[] TITLES = {"اختار نوع العطل", "وصف المشكلة والصور",
             "العنوان والموقع", "مستوى الاستعجال", "مراجعة وتأكيد الطلب"};
     private static final String[] CRUMBS = {"اختيار القسم", "الوصف", "العنوان", "الاستعجال", "المراجعة"};
-    private static final String[] CATEGORIES = {"سباكة", "كهرباء", "أجهزة منزلية", "تكييف",
-            "نجارة", "أقفال", "دهانات", "ستائر"};
     private static final String[] URGENCIES = {"عادي", "مستعجل", "طوارئ"};
 
     private final TopNav.Listener router;
     private final List<File> photos = new ArrayList<>();
     private final JTextArea description = new JTextArea();
-    private final JTextField address = new JTextField();
-    private String category = "سباكة", urgency = "عادي";
+    private final JTextField address = new JTextField(); private final JTextField building = new JTextField(); private final JTextField floor = new JTextField();
+    private final List<CategoryDto> categories;
+    private final CatalogActions catalogActions;
+    private final Long cityId;
+    private final RequestActions requestActions;
+    private List<ServiceDto> services = List.of();
+    private ServiceDto selectedService;
+    private long categoryId = -1;
+    private String category = "", urgency = "عادي";
+    private boolean loadingServices;
     private int step = 0;
     private JButton next, back;
 
     public NewRequestPanel() {
-        this(null);
+        this(null, List.of(), null, null, null);
     }
 
     public NewRequestPanel(TopNav.Listener router) {
+        this(router, List.of(), null, null, null);
+    }
+
+    public NewRequestPanel(TopNav.Listener router, List<CategoryDto> categories,
+                           CatalogActions catalogActions) {
+        this(router, categories, catalogActions, null, null);
+    }
+
+    public NewRequestPanel(TopNav.Listener router, List<CategoryDto> categories,
+                           CatalogActions catalogActions, Long cityId,
+                           RequestActions requestActions) {
+        this(router, categories, catalogActions, cityId, requestActions, null);
+    }
+
+    public NewRequestPanel(TopNav.Listener router, List<CategoryDto> categories,
+                           CatalogActions catalogActions, Long cityId,
+                           RequestActions requestActions, Long initialCategoryId) {
         this.router = router;
+        this.categories = categories == null ? List.of() : List.copyOf(categories);
+        this.catalogActions = catalogActions;
+        this.cityId = cityId;
+        this.requestActions = requestActions;
         setLayout(null);
         setBackground(Theme.PAGE);
         setPreferredSize(new Dimension(Theme.px(Theme.WIDTH), Theme.px(Theme.HEIGHT)));
@@ -51,7 +94,17 @@ public class NewRequestPanel extends JPanel {
         address.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         address.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Theme.LINE),
                 BorderFactory.createEmptyBorder(0, Theme.px(12), 0, Theme.px(12))));
+        for (JTextField extra : new JTextField[]{building, floor}) { extra.setFont(address.getFont()); extra.setBorder(address.getBorder()); extra.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT); } if (initialCategoryId != null) {
+            for (CategoryDto item : this.categories) {
+                if (item.id() == initialCategoryId) {
+                    categoryId = item.id();
+                    category = categoryName(item);
+                    break;
+                }
+            }
+        }
         render();
+        if (categoryId > 0) loadServices(categoryId);
     }
 
     /* ---------- الرسم ---------- */
@@ -72,10 +125,12 @@ public class NewRequestPanel extends JPanel {
         frame(CRUMBS[step]);
         place(this, new StepCard(TITLES[step], step + 1, 5), 300, 137, 840, 103);
 
+        int categoryRows = (categories.size() + 3) / 4;
         int height = switch (step) {
-            case 0 -> 240;
+            case 0 -> categories.isEmpty() ? 240 : Math.max(240, 25 + categoryRows * 101 + 62);
             case 1, 2 -> 300;
             case 3 -> 140;
+            case 4 -> 320;
             default -> 280;
         };
         RoundPanel card = new RoundPanel(Theme.SURFACE, Theme.LINE, 12);
@@ -102,16 +157,148 @@ public class NewRequestPanel extends JPanel {
     }
 
     private void categories(JPanel card) {
+        if (categories.isEmpty()) {
+            text(card, "لا توجد أقسام محمّلة. ارجع وحاول تحميل الكتالوج مرة أخرى.",
+                    Theme.regular(14), Theme.MUTED, JLabel.CENTER, 25, 70, 790, 50);
+            return;
+        }
+
         ButtonGroup group = new ButtonGroup();
-        for (int i = 0; i < CATEGORIES.length; i++) {
-            String name = CATEGORIES[i];
+        for (int i = 0; i < categories.size(); i++) {
+            CategoryDto item = categories.get(i);
+            String name = categoryName(item);
             Tile tile = new Tile(name, new LineIcon(i), Theme.NAVY);
-            tile.setSelected(name.equals(category));
-            tile.addActionListener(e -> category = name);
+            tile.setSelected(item.id() == categoryId);
+            tile.addActionListener(e -> {
+                category = name;
+                categoryId = item.id();
+                selectedService = null;
+                loadServices(item.id());
+            });
             group.add(tile);
-            // العمود الأول على اليمين
+            // نفس ترتيب الشبكة: أربعة أعمدة والعمود الأول ناحية اليمين.
             place(card, tile, 25 + (3 - i % 4) * 201, 25 + (i / 4) * 101, 187, 89);
         }
+
+        int serviceY = 25 + ((categories.size() + 3) / 4) * 101;
+        if (categoryId > 0) {
+            text(card, "الخدمات المتاحة", Theme.medium(13), Theme.INK,
+                    JLabel.RIGHT, 25, serviceY, 790, 20);
+
+            if (loadingServices) {
+                text(card, "جاري تحميل الخدمات...", Theme.regular(12), Theme.MUTED,
+                        JLabel.RIGHT, 25, serviceY + 22, 790, 28);
+            } else if (services.isEmpty()) {
+                text(card, "لا توجد خدمات متاحة لهذا القسم حاليًا.", Theme.regular(12), Theme.MUTED,
+                        JLabel.RIGHT, 25, serviceY + 22, 790, 28);
+            } else {
+                String[] serviceNames = services.stream()
+                        .map(this::serviceLabel)
+                        .toArray(String[]::new);
+                JComboBox<String> servicePicker = new JComboBox<>(serviceNames);
+                servicePicker.setFont(Theme.regular(13));
+                servicePicker.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+
+                int selectedIndex = 0;
+                if (selectedService != null) {
+                    for (int i = 0; i < services.size(); i++) {
+                        if (services.get(i).id() == selectedService.id()) {
+                            selectedIndex = i;
+                            break;
+                        }
+                    }
+                }
+                servicePicker.setSelectedIndex(selectedIndex);
+                selectedService = services.get(selectedIndex);
+                servicePicker.addActionListener(e -> {
+                    int index = servicePicker.getSelectedIndex();
+                    if (index >= 0 && index < services.size()) {
+                        selectedService = services.get(index);
+                    }
+                });
+                place(card, servicePicker, 25, serviceY + 22, 635, 34);
+                JButton details = new FlatButton("تفاصيل الخدمة", FlatButton.Variant.SECONDARY,
+                        Theme.R_CTRL, 12);
+                details.addActionListener(e -> showSelectedServiceDetails());
+                place(card, details, 670, serviceY + 22, 145, 34);
+            }
+        }
+    }
+
+    private void loadServices(long selectedCategoryId) {
+        if (catalogActions == null) return;
+
+        services = List.of();
+        loadingServices = true;
+        render();
+
+        new SwingWorker<List<ServiceDto>, Void>() {
+            @Override
+            protected List<ServiceDto> doInBackground() throws Exception {
+                return catalogActions.getServices(selectedCategoryId);
+            }
+
+            @Override
+            protected void done() {
+                // تجاهل نتيجة طلب قديم لو المستخدم اختار قسمًا آخر أثناء التحميل.
+                if (categoryId != selectedCategoryId) return;
+
+                loadingServices = false;
+                try {
+                    List<ServiceDto> result = get();
+                    services = result == null ? List.of() : result;
+                } catch (Exception ex) {
+                    services = List.of();
+                    JOptionPane.showMessageDialog(NewRequestPanel.this,
+                            "تعذر تحميل خدمات القسم: " + ex.getMessage(),
+                            "خطأ في تحميل الخدمات", JOptionPane.ERROR_MESSAGE);
+                }
+                render();
+            }
+        }.execute();
+    }
+
+
+    private void showSelectedServiceDetails() {
+        if (selectedService == null) return;
+        if (catalogActions == null) {
+            JOptionPane.showMessageDialog(this, serviceLabel(selectedService));
+            return;
+        }
+        int serviceId = selectedService.id();
+        new SwingWorker<ServiceDto, Void>() {
+            @Override protected ServiceDto doInBackground() throws Exception {
+                return catalogActions.getService(serviceId);
+            }
+            @Override protected void done() {
+                try {
+                    ServiceDto details = get();
+                    if (details == null) details = selectedService;
+                    String message = serviceLabel(details)
+                            + "\n" + (details.description() == null ? "" : details.description());
+                    JOptionPane.showMessageDialog(NewRequestPanel.this, message,
+                            "تفاصيل الخدمة", JOptionPane.INFORMATION_MESSAGE);
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(NewRequestPanel.this, ex.getMessage(),
+                            "تعذر تحميل تفاصيل الخدمة", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
+    }
+
+    private static String categoryName(CategoryDto category) {
+        if (category == null) return "قسم غير معروف";
+        if (category.nameAr() != null && !category.nameAr().isBlank()) return category.nameAr();
+        if (category.nameEn() != null && !category.nameEn().isBlank()) return category.nameEn();
+        return "قسم " + category.id();
+    }
+
+    private String serviceLabel(ServiceDto service) {
+        String name = service.name() == null || service.name().isBlank()
+                ? "خدمة " + service.id() : service.name();
+        return service.startingPrice() == null
+                ? name
+                : name + " - يبدأ من " + service.startingPrice() + " جنيه";
     }
 
     private void urgencies(JPanel card) {
@@ -144,20 +331,31 @@ public class NewRequestPanel extends JPanel {
 
     private void address(JPanel card) {
         RoundPanel map = new RoundPanel(Theme.CHIP, Theme.R_CTRL);
-        text(map, "اسحب الدبوس لتحديد موقعك", Theme.medium(14), Theme.NAVY, JLabel.CENTER, 0, 0, 790, 170);
-        place(card, map, 25, 25, 790, 170);
-        text(card, "العنوان بالتفصيل", Theme.medium(14), Theme.INK, JLabel.RIGHT, 25, 207, 790, 24);
-        place(card, address, 25, 235, 790, 44);
+        text(map, "\u0627\u0633\u062d\u0628 \u0627\u0644\u062f\u0628\u0648\u0633 \u0644\u062a\u062d\u062f\u064a\u062f \u0645\u0648\u0642\u0639\u0643", Theme.medium(14), Theme.NAVY, JLabel.CENTER, 0, 0, 790, 110);
+        place(card, map, 25, 20, 790, 110);
+        text(card, "\u0627\u0644\u0634\u0627\u0631\u0639", Theme.medium(14), Theme.INK, JLabel.RIGHT, 25, 140, 790, 24);
+        place(card, address, 25, 166, 790, 40);
+        text(card, "\u0631\u0642\u0645 \u0627\u0644\u0639\u0645\u0627\u0631\u0629", Theme.medium(14), Theme.INK, JLabel.RIGHT, 420, 214, 395, 24);
+        place(card, building, 420, 240, 395, 40);
+        text(card, "\u0627\u0644\u062f\u0648\u0631 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)", Theme.medium(14), Theme.INK, JLabel.RIGHT, 25, 214, 380, 24);
+        place(card, floor, 25, 240, 380, 40);
     }
 
     private void review(JPanel card) {
-        String[][] rows = {{"القسم", category}, {"الاستعجال", urgency},
-                {"العنوان", address.getText()}, {"الوصف", description.getText()},
-                {"عدد الصور", String.valueOf(photos.size())}};
+        String serviceName = selectedService == null
+                ? "لم يتم تحديد خدمة"
+                : serviceLabel(selectedService);
+        String photoSummary = photos.isEmpty() ? "لا توجد" : photos.size() + " (محفوظة محليًا فقط؛ لن تُرسل مع الطلب)";
+        String[][] rows = {{"القسم", category.isBlank() ? "غير محدد" : category},
+                {"الخدمة", serviceName},
+                {"الاستعجال", urgency},
+                {"العنوان", address.getText() + "\u060c \u0639\u0645\u0627\u0631\u0629 " + building.getText() + (floor.getText().isBlank() ? "" : "\u060c \u0627\u0644\u062f\u0648\u0631 " + floor.getText())},
+                {"الوصف", description.getText()},
+                {"الصور", photoSummary}};
         for (int i = 0; i < rows.length; i++) {
             int y = 25 + i * 48;
             text(card, rows[i][0], Theme.regular(14), Theme.MUTED, JLabel.RIGHT, 665, y, 150, 28);
-            if (i == 1) {
+            if (i == 2) {
                 boolean emergency = urgency.equals("طوارئ");
                 place(card, new Pill(urgency, emergency ? Theme.EMERGENCY_BG : Theme.CHIP,
                                 emergency ? Theme.EMERGENCY : Theme.NAVY, Theme.R_CHIP, 13, emergency),
@@ -168,38 +366,51 @@ public class NewRequestPanel extends JPanel {
         }
     }
 
-    private void success(int count) {
+    private void success(RepairRequestDetailsDto created) {
         frame("تفاصيل الطلب");
 
         RoundPanel banner = new RoundPanel(new Color(0xECFDF3), Theme.SUCCESS, Theme.R_CHIP);
-        text(banner, "✓ تم نشر طلبك بنجاح", Theme.medium(15), Theme.INK, JLabel.RIGHT, 16, 0, 734, 50);
+        text(banner, "✓ تم إرسال طلب الصيانة بنجاح", Theme.medium(15), Theme.INK,
+                JLabel.RIGHT, 16, 0, 734, 50);
         place(this, banner, 336, 134, 768, 50);
 
         RoundPanel card = new RoundPanel(Theme.SURFACE, Theme.LINE, 12);
         RoundPanel circle = new RoundPanel(Theme.CHIP, 32);
         place(circle, new JLabel(new LineIcon(0), JLabel.CENTER), 0, 0, 64, 64);
-        place(card, circle, 352, 32, 64, 64);
-        text(card, "طلبك وصل لـ " + count + " فني في منطقتك", Theme.bold(26), Theme.INK,
-                JLabel.CENTER, 0, 108, 768, 40);
-        text(card, "مفيش عروض لسه. أول ما يوصل عرض هتلاقي إشعار فوراً.", Theme.regular(14), Theme.MUTED,
-                JLabel.CENTER, 0, 154, 768, 28);
-        place(this, card, 336, 202, 768, 213);
+        place(card, circle, 352, 24, 64, 64);
+        text(card, "رقم طلبك: " + created.id(), Theme.bold(24), Theme.INK,
+                JLabel.CENTER, 0, 104, 768, 40);
+        text(card, "الحالة: " + statusArabic(created.status()), Theme.medium(16), Theme.NAVY,
+                JLabel.CENTER, 0, 150, 768, 30);
+        text(card, "تقدر تتابع حالة الطلب من صفحة طلباتي.", Theme.regular(14), Theme.MUTED,
+                JLabel.CENTER, 0, 190, 768, 28);
+        place(this, card, 336, 202, 768, 250);
 
-        JButton offers = new FlatButton("معاينة وصول العروض", FlatButton.Variant.SECONDARY, Theme.R_CTRL, 15);
-        JButton mine = new FlatButton("رجوع لطلباتي", FlatButton.Variant.SECONDARY, Theme.R_CTRL, 15);
-        offers.addActionListener(e -> navigate("offers"));
+        JButton mine = new FlatButton("الانتقال إلى طلباتي", FlatButton.Variant.PRIMARY, Theme.R_CTRL, 15);
         mine.addActionListener(e -> navigate("orders"));
-        place(this, offers, 924, 444, 180, 50);
-        place(this, mine, 778, 444, 134, 50);
+        place(this, mine, 778, 474, 180, 50);
         refresh();
+    }
+
+    private static String statusArabic(String status) {
+        if (status == null) return "غير معروف";
+        return switch (status) {
+            case "Pending" -> "بانتظار فني";
+            case "Accepted" -> "تم قبول الطلب";
+            case "InProgress" -> "جاري التنفيذ";
+            case "Completed" -> "مكتمل";
+            case "Cancelled" -> "ملغي";
+            default -> status;
+        };
     }
 
     /* ---------- المنطق ---------- */
 
     private void goNext() {
         String error = null;
+        if (step == 0 && categoryId <= 0) error = "من فضلك اختار قسم الصيانة";
         if (step == 1 && description.getText().isBlank()) error = "من فضلك اكتب وصف المشكلة";
-        if (step == 2 && address.getText().isBlank()) error = "من فضلك اكتب العنوان";
+        if (step == 2 && (address.getText().isBlank() || building.getText().isBlank())) error = "\u0627\u0643\u062a\u0628 \u0627\u0644\u0634\u0627\u0631\u0639 \u0648\u0631\u0642\u0645 \u0627\u0644\u0639\u0645\u0627\u0631\u0629"; if (false) error = "من فضلك اكتب العنوان";
         if (error != null) {
             JOptionPane.showMessageDialog(this, error);
         } else if (step < 4) {
@@ -211,22 +422,58 @@ public class NewRequestPanel extends JPanel {
     }
 
     private void publish() {
+        if (requestActions == null) {
+            JOptionPane.showMessageDialog(this,
+                    "عملية إنشاء الطلب غير موصّلة في هذه النسخة.",
+                    "غير متاح", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (cityId == null || cityId <= 0) {
+            JOptionPane.showMessageDialog(this,
+                    "لا يمكن إرسال الطلب قبل ضبط City ID. شغّل التطبيق مع الخاصية -Dsal7ly.cityId=<id>.",
+                    "بيانات المدينة مطلوبة", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (categoryId <= 0) {
+            JOptionPane.showMessageDialog(this, "اختار قسم الصيانة أولًا.");
+            return;
+        }
+
+        String street = address.getText().trim();
+        RequestAddressDto requestAddress = new RequestAddressDto(
+                street, building.getText().trim(), floor.getText().isBlank() ? null : floor.getText().trim(), null, null, null);
+        CreateRepairRequestDto body = new CreateRepairRequestDto(
+                cityId,
+                categoryId,
+                description.getText().trim(),
+                "طوارئ".equals(urgency),
+                null,
+                requestAddress
+        );
+
         next.setEnabled(false);
         back.setEnabled(false);
-        RequestData data = new RequestData(category, description.getText().trim(),
-                List.copyOf(photos), address.getText().trim(), urgency);
-        new SwingWorker<Integer, Void>() {
-            @Override protected Integer doInBackground() throws Exception {
-                Thread.sleep(800); // TODO: احفظي data هنا ورجعي عدد الفنيين الحقيقي
-                return 12;
+        new SwingWorker<RepairRequestDetailsDto, Void>() {
+            @Override
+            protected RepairRequestDetailsDto doInBackground() throws Exception {
+                return requestActions.create(body);
             }
-            @Override protected void done() {
+
+            @Override
+            protected void done() {
                 try {
-                    success(get());
+                    RepairRequestDetailsDto created = get();
+                    if (created == null) {
+                        throw new IllegalStateException("السيرفر لم يُرجع تفاصيل الطلب.");
+                    }
+                    success(created);
                 } catch (Exception ex) {
                     next.setEnabled(true);
                     back.setEnabled(true);
-                    JOptionPane.showMessageDialog(NewRequestPanel.this, "حصل خطأ أثناء نشر الطلب");
+                    Throwable cause = ex.getCause() == null ? ex : ex.getCause();
+                    JOptionPane.showMessageDialog(NewRequestPanel.this,
+                            cause.getMessage() == null ? "تعذر إرسال الطلب." : cause.getMessage(),
+                            "فشل إرسال الطلب", JOptionPane.ERROR_MESSAGE);
                 }
             }
         }.execute();
@@ -241,6 +488,10 @@ public class NewRequestPanel extends JPanel {
             if (!photos.contains(f)) photos.add(f);
         }
         render();
+    }
+
+    public long selectedCategoryId() {
+        return categoryId;
     }
 
     private void navigate(String section) {
@@ -299,7 +550,7 @@ public class NewRequestPanel extends JPanel {
         }
     }
 
-    /** أيقونات خطية مرسومة بالكود، بنفس ترتيب CATEGORIES */
+    /** أيقونات خطية مرسومة بالكود، بنفس ترتيب الأقسام القادمة من الـAPI. */
     private record LineIcon(int type) implements Icon {
         public int getIconWidth() { return Theme.px(24); }
         public int getIconHeight() { return Theme.px(24); }

@@ -31,7 +31,8 @@ public class RequestsScreen extends JPanel {
         void newRequest();
         void openOffers(RequestDto request);
         void trackRequest(RequestDto request);
-        void reviewRequest(RequestDto request); 
+        void reviewRequest(RequestDto request);
+        default void cancelRequest(RequestDto request) { }
         void retry();
     }
 
@@ -46,7 +47,7 @@ public class RequestsScreen extends JPanel {
         this.actions = actions;
         init();
         if (requests.isEmpty()) {
-            stateCard(true, "مفيش طلبات لسه", "لو حاجة باظت، انشر طلب وهتلاقي فنيين موثّقين يبعتوا عروضهم.",
+            stateCard(true, "مفيش طلبات لسه", "ابدأ بإنشاء طلب صيانة جديد لمتابعة حالته من هنا.",
                     "انشر أول طلب", new Runnable() { public void run() { RequestsScreen.this.actions.newRequest(); } });
         } else {
             list(requests);
@@ -110,7 +111,7 @@ public class RequestsScreen extends JPanel {
         boolean done = "Completed".equals(r.status) || "Cancelled".equals(r.status);
         boolean urgent = r.emergency && !done;
         RoundPanel p = urgent ? new RoundPanel(Theme.EMERGENCY_BG, Theme.EMERGENCY, Theme.R_CARD)
-                            : new RoundPanel(Theme.SURFACE, Theme.LINE, 12);
+                : new RoundPanel(Theme.SURFACE, Theme.LINE, 12);
         p.setBounds(Theme.px(112), Theme.px(y), Theme.px(1216), Theme.px(CARD_H));
 
         p.add(lab(p, r.title, Theme.bold(18), Theme.INK, 20, 18, 1176, 26, JLabel.RIGHT));
@@ -120,13 +121,10 @@ public class RequestsScreen extends JPanel {
         final RequestDto req = r;
         String actionText = null;
         Runnable action = null;
-        if ("Open".equals(r.status) && r.offersCount > 0) {
-            actionText = "عرض العروض";
-            action = new Runnable() { public void run() { actions.openOffers(req); } };
-        } else if ("Assigned".equals(r.status) || "InProgress".equals(r.status)) {
-            actionText = "تتبّع الطلب";
+        if ("Open".equals(r.status) || "Assigned".equals(r.status) || "InProgress".equals(r.status)) {
+            actionText = "تفاصيل الطلب";
             action = new Runnable() { public void run() { actions.trackRequest(req); } };
-        } else if ("Completed".equals(r.status)) {          // ← جديد
+        } else if ("Completed".equals(r.status)) {
             actionText = "قيّم الفني";
             action = new Runnable() { public void run() { actions.reviewRequest(req); } };
         }
@@ -137,6 +135,15 @@ public class RequestsScreen extends JPanel {
             b.addActionListener(e -> a.run());
             p.add(b);
             lx += 124 + 12;
+        }
+
+        if ("Open".equals(r.status)) {
+            FlatButton cancel = new FlatButton("إلغاء الطلب", FlatButton.Variant.GHOST, Theme.R_CTRL, 13);
+            cancel.setForeground(Theme.EMERGENCY);
+            cancel.setBounds(Theme.px(lx), Theme.px(27), Theme.px(104), Theme.px(42));
+            cancel.addActionListener(e -> actions.cancelRequest(req));
+            p.add(cancel);
+            lx += 104 + 12;
         }
 
         String[] st = statusOf(r);
@@ -159,7 +166,7 @@ public class RequestsScreen extends JPanel {
 
     /** {chip text, chip width in design px} */
     static String[] statusOf(RequestDto r) {
-        if ("Open".equals(r.status)) return new String[]{r.offersCount > 0 ? "يستقبل عروض" : "بانتظار عروض", "120"};
+        if ("Open".equals(r.status)) return new String[]{"بانتظار فني", "120"};
         if ("Assigned".equals(r.status)) return new String[]{"تم اختيار فني", "120"};
         if ("InProgress".equals(r.status)) return new String[]{"الشغل شغال", "110"};
         if ("Cancelled".equals(r.status)) return new String[]{"ملغي", "70"};
@@ -168,12 +175,7 @@ public class RequestsScreen extends JPanel {
 
     static String meta(RequestDto r) {
         String base = r.category + " · " + r.city;
-        if ("Open".equals(r.status)) {
-            return r.offersCount > 0
-                    ? base + " · " + offersWord(r.offersCount) + " (أقل عرض " + r.lowestOffer + " ج.م)"
-                    : base + " · لسه مفيش عروض";
-        }
-        return r.lowestOffer > 0 ? base + " · " + r.lowestOffer + " ج.م" : base;
+        return base;
     }
 
     static String offersWord(int n) {

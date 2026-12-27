@@ -1,269 +1,161 @@
 package sal7ly.ui.screens;
-
 import sal7ly.api.RequestDto;
 import sal7ly.ui.Theme;
+import sal7ly.ui.Ui;
+import sal7ly.ui.components.Card;
 import sal7ly.ui.components.FlatButton;
-import sal7ly.ui.components.RoundPanel;
-
 import javax.swing.BorderFactory;
-import javax.swing.JComponent;
+import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import java.awt.Color;
-import java.awt.ComponentOrientation;
 import java.awt.Cursor;
-import java.awt.FontMetrics;
-import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.BasicStroke;
 import java.awt.RenderingHints;
 import java.awt.geom.Path2D;
-
 /**
- * "08 Completion": rate the service (stars + comment) and the "your review was sent" card.
- * The screen only draws and validates; sending the review is the caller's job
- * (see ClientApp), which answers with setBusy / showError.
+ * Client service rating screen ("تقييم الخدمة") and confirmation state.
  */
 public class ReviewScreen extends JPanel {
-
     public interface Actions {
         void submit(ReviewScreen from, int rating, String comment);
         void back();
     }
-
-    private static final Color STAR_ON = new Color(0x2E90FA);
-    private static final Color STAR_OFF = new Color(0xC7CEDA);
-
-    private final Actions actions;
-    private StarRow stars;
-    private HintArea comment;
-    private JLabel error;
-    private FlatButton send;
-
-    /** The rating form for one completed request. */
+    private int rating = 5;
+    private FlatButton submitBtn;
+    private JLabel errorLabel;
+    private JTextArea commentArea;
+    private final JButton[] starButtons = new JButton[5];
     public ReviewScreen(RequestDto request, Actions actions) {
-        this.actions = actions;
-        init("التقييم");
-
-        RoundPanel card = new RoundPanel(Theme.SURFACE, Theme.LINE, 12);
-        card.setBounds(Theme.px(432), Theme.px(135), Theme.px(576), Theme.px(352));
-        card.add(lab("تقييم الخدمة", Theme.bold(22), Theme.INK, 0, 28, 576, 30, JLabel.CENTER));
-        card.add(lab(request.title, Theme.regular(14), Theme.MUTED, 0, 64, 576, 22, JLabel.CENTER));
-
-        stars = new StarRow();
-        stars.setBounds(Theme.px(194), Theme.px(102), Theme.px(188), Theme.px(34));
-        card.add(stars);
-
-        RoundPanel box = new RoundPanel(Theme.SURFACE, Theme.LINE, Theme.R_CTRL);
-        box.setBounds(Theme.px(32), Theme.px(152), Theme.px(512), Theme.px(96));
-        comment = new HintArea("اكتب تعليقك عن الشغل (اختياري)");
-        comment.setBounds(Theme.px(14), Theme.px(10), Theme.px(484), Theme.px(76));
-        box.add(comment);
-        card.add(box);
-
-        error = lab(" ", Theme.regular(12), Theme.EMERGENCY, 32, 256, 512, 18, JLabel.RIGHT);
-        card.add(error);
-
-        send = new FlatButton("ابعت التقييم", FlatButton.Variant.PRIMARY, Theme.R_CTRL, 15);
-        send.setBounds(Theme.px(32), Theme.px(284), Theme.px(512), Theme.px(46));
-        send.addActionListener(e -> submit());
-        card.add(send);
-        add(card);
+        this(request != null ? request.title : "", false, 5, "", actions);
     }
-
-    /** The "your review was sent" card. */
-    public static ReviewScreen sent(String requestTitle, int rating, String commentText, Actions actions) {
-        return new ReviewScreen(requestTitle, rating, commentText, actions);
-    }
-
-    private ReviewScreen(String requestTitle, int rating, String commentText, final Actions actions) {
-        this.actions = actions;
-        init("تم إرسال التقييم");
-
-        boolean hasComment = commentText != null && !commentText.isEmpty();
-        int buttonY = hasComment ? 164 : 120;
-        RoundPanel card = new RoundPanel(Theme.SURFACE, Theme.LINE, 12);
-        card.setBounds(Theme.px(400), Theme.px(135), Theme.px(640), Theme.px(buttonY + 44 + 28));
-
-        card.add(lab("تم إرسال تقييمك", Theme.bold(22), Theme.INK, 32, 26, 576, 30, JLabel.RIGHT));
-        card.add(lab(String.valueOf(rating), Theme.bold(18), STAR_ON, 32, 30, 18, 24, JLabel.LEFT));
-        StarIcon icon = new StarIcon();
-        icon.setBounds(Theme.px(52), Theme.px(33), Theme.px(18), Theme.px(18));
-        card.add(icon);
-
-        card.add(lab("تقييمك لخدمة " + requestTitle, Theme.regular(14), Theme.INK, 32, 72, 576, 22, JLabel.RIGHT));
-        if (hasComment) {
-            JTextArea t = new JTextArea(commentText);
-            t.setLineWrap(true);
-            t.setWrapStyleWord(true);
-            t.setEditable(false);
-            t.setFocusable(false);
-            t.setOpaque(false);
-            t.setBorder(null);
-            t.setFont(Theme.regular(14));
-            t.setForeground(Theme.MUTED);
-            t.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-            t.setBounds(Theme.px(32), Theme.px(102), Theme.px(576), Theme.px(48));
-            card.add(t);
-        }
-
-        FlatButton back = new FlatButton("ارجع لطلباتي", FlatButton.Variant.PRIMARY, Theme.R_CTRL, 15);
-        back.setBounds(Theme.px(32), Theme.px(buttonY), Theme.px(576), Theme.px(44));
-        back.addActionListener(e -> actions.back());
-        card.add(back);
-        add(card);
-    }
-
-    private void init(String lastCrumb) {
+    private ReviewScreen(String title, boolean sentMode, int initialRating, String initialComment, Actions actions) {
+        this.rating = initialRating > 0 ? initialRating : 5;
         setLayout(null);
         setOpaque(false);
-        add(lab("الرئيسية", Theme.medium(12), Theme.MUTED, 1272, 101, 56, 18, JLabel.RIGHT));
-        add(lab("‹", Theme.regular(14), new Color(0xB6BECC), 1253, 101, 12, 18, JLabel.CENTER));
-        add(lab("طلباتي", Theme.medium(12), Theme.MUTED, 1198, 101, 50, 18, JLabel.RIGHT));
-        add(lab("‹", Theme.regular(14), new Color(0xB6BECC), 1179, 101, 12, 18, JLabel.CENTER));
-        add(lab(lastCrumb, Theme.medium(12), Theme.INK, 1030, 101, 144, 18, JLabel.RIGHT));
-    }
-
-    /* ---------------- behaviour ---------------- */
-
-    public void setBusy(boolean busy) {
-        send.setEnabled(!busy);
-        send.setText(busy ? "جاري الإرسال..." : "ابعت التقييم");
-    }
-
-    public void showError(String message) {
-        error.setText(message == null || message.isEmpty() ? " " : message);
-    }
-
-    private void submit() {
-        showError(" ");
-        if (stars.rating() < 1) {
-            showError("اختاري عدد النجوم");
+        add(ScreenKit.label("طلباتي", Theme.medium(12), Theme.MUTED, 1275, 101, 54, 18, JLabel.RIGHT));
+        add(ScreenKit.label("‹", Theme.regular(14), new Color(0xB6BECC), 1256, 101, 12, 18, JLabel.CENTER));
+        add(ScreenKit.label("تقييم الخدمة", Theme.medium(12), Theme.INK, 1155, 101, 91, 18, JLabel.RIGHT));
+        Card card = new Card();
+        card.setBounds(Theme.px(300), Theme.px(160), Theme.px(840), Theme.px(500));
+        add(card);
+        if (sentMode) {
+            card.add(ScreenKit.label("تم إرسال تقييمك بنجاح", Theme.bold(24), Theme.NAVY, 40, 44, 760, 36, JLabel.RIGHT));
+            card.add(ScreenKit.label(title == null || title.isBlank() ? "شكراً لمشاركتك رأيك" : title,
+                    Theme.medium(15), Theme.MUTED, 40, 90, 760, 24, JLabel.RIGHT));
+            JPanel starsRow = new JPanel(null) {
+                @Override
+                protected void paintComponent(Graphics g) {
+                    super.paintComponent(g);
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    float cell = getWidth() / 5f;
+                    for (int i = 0; i < 5; i++) {
+                        g2.setColor(i < rating ? new Color(0xF59E0B) : Theme.LINE);
+                        g2.fill(starPath(cell * i + cell / 2f, getHeight() / 2f, Theme.px(16)));
+                    }
+                    g2.dispose();
+                }
+            };
+            starsRow.setOpaque(false);
+            starsRow.setBounds(Theme.px(580), Theme.px(140), Theme.px(220), Theme.px(44));
+            card.add(starsRow);
+            String shownComment = (initialComment == null || initialComment.isBlank())
+                    ? "بدون تعليق إضافي."
+                    : initialComment;
+            card.add(ScreenKit.label(shownComment, Theme.regular(15), Theme.INK, 40, 206, 760, 80, JLabel.RIGHT));
+            FlatButton backBtn = new FlatButton("رجوع لطلباتي", FlatButton.Variant.PRIMARY, Theme.R_CTRL, 15);
+            backBtn.setBounds(Theme.px(40), Theme.px(412), Theme.px(180), Theme.px(48));
+            backBtn.addActionListener(e -> actions.back());
+            card.add(backBtn);
             return;
         }
-        setBusy(true);
-        actions.submit(this, stars.rating(), comment.getText().trim());
-    }
-
-    /* ---- accessors used by headless checks ---- */
-
-    public void setRating(int r) { stars.setRating(r); }
-    public void setComment(String c) { comment.setText(c); }
-    public void clickSend() { send.doClick(); }
-    public String errorText() { return error.getText(); }
-
-    /* ---------------- helpers and widgets ---------------- */
-
-    private static JLabel lab(String text, Font f, Color c, int x, int y, int w, int h, int align) {
-        JLabel l = new JLabel(text);
-        l.setFont(f);
-        l.setForeground(c);
-        l.setHorizontalAlignment(align);
-        l.setBounds(Theme.px(x), Theme.px(y), Theme.px(w), Theme.px(h));
-        return l;
-    }
-
-    static Path2D.Float starPath(float cx, float cy, float r) {
-        Path2D.Float p = new Path2D.Float();
-        for (int i = 0; i < 10; i++) {
-            double ang = -Math.PI / 2 + i * Math.PI / 5;
-            float rr = (i % 2 == 0) ? r : r * 0.45f;
-            float x = cx + (float) (Math.cos(ang) * rr);
-            float y = cy + (float) (Math.sin(ang) * rr);
-            if (i == 0) p.moveTo(x, y); else p.lineTo(x, y);
-        }
-        p.closePath();
-        return p;
-    }
-
-    /** Five clickable stars. */
-    private static class StarRow extends JComponent {
-        private int rating;
-        private int hover;
-
-        StarRow() {
-            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            addMouseListener(new java.awt.event.MouseAdapter() {
-                public void mouseClicked(java.awt.event.MouseEvent e) { rating = indexAt(e.getX()); repaint(); }
-                public void mouseExited(java.awt.event.MouseEvent e) { hover = 0; repaint(); }
-            });
-            addMouseMotionListener(new java.awt.event.MouseMotionAdapter() {
-                public void mouseMoved(java.awt.event.MouseEvent e) { hover = indexAt(e.getX()); repaint(); }
-            });
-        }
-
-        int rating() { return rating; }
-        void setRating(int r) { rating = Math.max(0, Math.min(5, r)); repaint(); }
-
-        private int indexAt(int x) {
-            int cell = Theme.px(40);
-            int i = x / Math.max(1, cell) + 1;
-            return Math.max(1, Math.min(5, i));
-        }
-
-        @Override
-        protected void paintComponent(Graphics g) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            float cell = Theme.fx(40);
-            float r = Theme.fx(14);
-            int shown = hover > 0 ? hover : rating;
-            for (int i = 0; i < 5; i++) {
-                java.awt.Shape s = starPath(cell * i + cell / 2f - Theme.fx(6), getHeight() / 2f, r);
-                if (i < shown) {
-                    g2.setColor(STAR_ON);
-                    g2.fill(s);
-                } else {
-                    g2.setColor(STAR_OFF);
-                    g2.setStroke(new BasicStroke(Math.max(1.5f, Theme.fx(1.6))));
-                    g2.draw(s);
+        card.add(ScreenKit.label("قيّم الخدمة", Theme.bold(24), Theme.INK, 40, 32, 760, 36, JLabel.RIGHT));
+        card.add(ScreenKit.label(title == null || title.isBlank() ? "شاركنا تجربتك مع الفني" : title,
+                Theme.regular(14), Theme.MUTED, 40, 74, 760, 22, JLabel.RIGHT));
+        for (int i = 0; i < 5; i++) {
+            final int starValue = i + 1;
+            JButton star = new JButton() {
+                @Override
+                protected void paintComponent(Graphics g) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(starValue <= rating ? new Color(0xF59E0B) : new Color(0xD1D5DB));
+                    g2.fill(starPath(getWidth() / 2f, getHeight() / 2f, Math.min(getWidth(), getHeight()) * 0.42f));
+                    g2.dispose();
                 }
-            }
-            g2.dispose();
+            };
+            star.setOpaque(false);
+            star.setContentAreaFilled(false);
+            star.setBorderPainted(false);
+            star.setFocusPainted(false);
+            star.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            star.setBounds(Theme.px(540 + (4 - i) * 52), Theme.px(120), Theme.px(44), Theme.px(44));
+            star.addActionListener(e -> {
+                rating = starValue;
+                for (JButton b : starButtons) {
+                    if (b != null) b.repaint();
+                }
+            });
+            starButtons[i] = star;
+            card.add(star);
+        }
+        card.add(ScreenKit.label("تعليقك (اختياري)", Theme.medium(14), Theme.INK, 40, 186, 760, 22, JLabel.RIGHT));
+        commentArea = new JTextArea();
+        commentArea.setFont(Theme.regular(14));
+        commentArea.setForeground(Theme.INK);
+        commentArea.setLineWrap(true);
+        commentArea.setWrapStyleWord(true);
+        commentArea.setComponentOrientation(java.awt.ComponentOrientation.RIGHT_TO_LEFT);
+        commentArea.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
+        JScrollPane scroll = new JScrollPane(commentArea);
+        scroll.setBounds(Theme.px(40), Theme.px(216), Theme.px(760), Theme.px(130));
+        scroll.setBorder(BorderFactory.createLineBorder(Theme.LINE));
+        card.add(scroll);
+        errorLabel = ScreenKit.label("", Theme.regular(13), Theme.EMERGENCY, 40, 358, 760, 22, JLabel.RIGHT);
+        card.add(errorLabel);
+        submitBtn = new FlatButton("إرسال التقييم", FlatButton.Variant.PRIMARY, Theme.R_CTRL, 15);
+        submitBtn.setBounds(Theme.px(40), Theme.px(412), Theme.px(180), Theme.px(48));
+        submitBtn.addActionListener(e -> {
+            showError("");
+            setBusy(true);
+            actions.submit(this, rating, commentArea.getText().trim());
+        });
+        card.add(submitBtn);
+        FlatButton backBtn = new FlatButton("رجوع", FlatButton.Variant.SECONDARY, Theme.R_CTRL, 15);
+        backBtn.setBounds(Theme.px(700), Theme.px(412), Theme.px(100), Theme.px(48));
+        backBtn.addActionListener(e -> actions.back());
+        card.add(backBtn);
+    }
+    public static ReviewScreen sent(String title, int rating, String comment, Actions actions) {
+        return new ReviewScreen(title, true, rating, comment, actions);
+    }
+    public void setBusy(boolean busy) {
+        if (submitBtn != null) {
+            submitBtn.setEnabled(!busy);
+            submitBtn.setText(busy ? "جاري الإرسال..." : "إرسال التقييم");
         }
     }
-
-    private static class StarIcon extends JComponent {
-        @Override
-        protected void paintComponent(Graphics g) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setColor(STAR_ON);
-            g2.fill(starPath(getWidth() / 2f, getHeight() / 2f, Math.min(getWidth(), getHeight()) / 2f));
-            g2.dispose();
+    public void showError(String message) {
+        if (errorLabel != null) {
+            errorLabel.setText(message == null ? "" : message);
         }
     }
-
-    /** Multi-line comment box with a grey hint while empty. */
-    private static class HintArea extends JTextArea {
-        private final String hint;
-
-        HintArea(String hint) {
-            this.hint = hint;
-            setLineWrap(true);
-            setWrapStyleWord(true);
-            setOpaque(false);
-            setBorder(BorderFactory.createEmptyBorder());
-            setFont(Theme.regular(14));
-            setForeground(Theme.INK);
-            setCaretColor(Theme.INK);
-            setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+    public static Path2D.Float starPath(float cx, float cy, float r) {
+        Path2D.Float path = new Path2D.Float();
+        float inner = r * 0.42f;
+        for (int i = 0; i < 10; i++) {
+            double angle = -Math.PI / 2.0 + i * Math.PI / 5.0;
+            float radius = (i % 2 == 0) ? r : inner;
+            float x = cx + (float) (Math.cos(angle) * radius);
+            float y = cy + (float) (Math.sin(angle) * radius);
+            if (i == 0) path.moveTo(x, y);
+            else path.lineTo(x, y);
         }
-
-        @Override
-        protected void paintComponent(Graphics g) {
-            super.paintComponent(g);
-            if (getText().isEmpty()) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-                g2.setFont(getFont());
-                g2.setColor(new Color(0xA0A9B8));
-                FontMetrics fm = g2.getFontMetrics();
-                g2.drawString(hint, getWidth() - fm.stringWidth(hint), fm.getAscent());
-                g2.dispose();
-            }
-        }
+        path.closePath();
+        return path;
     }
 }

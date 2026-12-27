@@ -1,5 +1,6 @@
 package sal7ly.ui.components;
 
+import sal7ly.State;
 import sal7ly.ui.Theme;
 import sal7ly.ui.Ui;
 
@@ -15,9 +16,14 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 
 /**
- * The product top bar: logo, the four technician sections, notification bell
- * with its count, and the signed-in user chip. Real buttons: clicking a
- * section calls back into the app router.
+ * The product top bar: logo, the four technician sections, the notification bell
+ * with its unread count, and the signed-in technician's chip. Real buttons:
+ * clicking a section calls back into the app router, clicking the bell opens the
+ * notifications screen.
+ *
+ * The same bar is used on every screen of the provider flow, onboarding and the
+ * verification states included, and the name and the unread count both come from
+ * the shared {@link State}, so they always match the rest of the app.
  */
 public class TopNav extends JPanel {
 
@@ -25,6 +31,7 @@ public class TopNav extends JPanel {
         void onNavigate(String section);
     }
 
+    /** right edge and width in design coordinates, in reading order: first item on the right */
     private static final String[][] SECTIONS = {
             {"incoming", "الطلبات الواردة", "836", "120"},
             {"offers", "عروضي", "754", "74"},
@@ -32,74 +39,161 @@ public class TopNav extends JPanel {
             {"account", "حسابي", "557", "70"},
     };
 
-    private static final String[][] ONBOARDING_SECTIONS = {
-            {"account", "حسابي", "478", "70"},
-            {"store", "متجر قطع الغيار", "556", "121"},
-            {"orders", "طلباتي", "685", "69"},
-            {"home", "الرئيسية", "762", "79"},
-    };
-
     private final String active;
     private final Listener listener;
+    private final Runnable onBell;
+    private final boolean onboarding;
+
+    /* children kept so the bar can be placed again whenever the window width changes */
+    private RoundPanel userChip;
+    private JLabel userName;
+    private BellButton bell;
+    private RoundPanel cityChip;
+    private Logo logo;
+    private final java.util.List<NavButton> sections = new java.util.ArrayList<NavButton>();
+    private final java.util.List<int[]> sectionSlots = new java.util.ArrayList<int[]>();
 
     public TopNav(String active, Listener listener) {
-        this(active, false, listener);
+        this(active, false, listener, null);
     }
 
-    /** onboarding=true draws the shared onboarding bar (different sections, city chip, another user). */
     public TopNav(String active, boolean onboarding, Listener listener) {
+        this(active, onboarding, listener, null);
+    }
+
+    /**
+     * @param onboarding keeps the city chip of the sign-up screens; the sections and the
+     *                   technician's name are the same everywhere in the provider flow
+     * @param onBell     opens the notifications screen, may be null in the headless renderer
+     */
+    public TopNav(String active, boolean onboarding, Listener listener, Runnable onBell) {
         this.active = active;
         this.listener = listener;
+        this.onBell = onBell;
+        this.onboarding = onboarding;
         setLayout(null);
         setOpaque(false);
         setPreferredSize(new Dimension(0, Theme.px(69)));
 
-        // signed-in user
-        RoundPanel chip = new RoundPanel(null, Theme.LINE, Theme.R_CTRL);
-        chip.setBounds(Theme.px(112), Theme.px(20), Theme.px(onboarding ? 83 : 119), Theme.px(28));
-        JLabel name = new JLabel(onboarding ? "سارة محمود" : "م. أحمد عبد الرحمن");
-        name.setFont(Theme.medium(12));
-        name.setForeground(Theme.INK);
-        name.setHorizontalAlignment(JLabel.CENTER);
-        name.setBounds(0, 0, chip.getWidth(), chip.getHeight());
-        chip.add(name);
-        add(chip);
+        // signed-in technician: one name, from the one place the app keeps it
+        userChip = new RoundPanel(null, Theme.LINE, Theme.R_CTRL);
+        userName = new JLabel(State.I.name);
+        userName.setFont(Theme.medium(12));
+        userName.setForeground(Theme.INK);
+        userName.setHorizontalAlignment(JLabel.CENTER);
+        userChip.add(userName);
+        add(userChip);
 
-        // bell + count
-        BellButton bell = new BellButton();
-        bell.setBounds(Theme.px(onboarding ? 207 : 243), Theme.px(12), Theme.px(44), Theme.px(44));
+        // bell + unread count
+        bell = new BellButton(State.I.unread());
+        bell.addActionListener(e -> {
+            if (onBell != null) {
+                onBell.run();
+            }
+        });
         add(bell);
 
         if (onboarding) {
-            RoundPanel city = new RoundPanel(Theme.PAGE, Theme.LINE, 14);
-            city.setBounds(Theme.px(1067), Theme.px(20), Theme.px(134), Theme.px(28));
-            JLabel cityLabel = new JLabel("مدينة السادات");
+            cityChip = new RoundPanel(Theme.PAGE, Theme.LINE, 14);
+            JLabel cityLabel = new JLabel(State.I.city);
             cityLabel.setFont(Theme.medium(12));
             cityLabel.setForeground(Theme.INK);
             cityLabel.setHorizontalAlignment(JLabel.CENTER);
-            cityLabel.setBounds(0, 0, city.getWidth(), city.getHeight());
-            city.add(cityLabel);
-            add(city);
+            cityLabel.setBounds(0, 0, Theme.px(134), Theme.px(28));
+            cityChip.add(cityLabel);
+            add(cityChip);
         }
 
-        // sections
-        for (String[] s : (onboarding ? ONBOARDING_SECTIONS : SECTIONS)) {
+        // sections, same four on every provider screen
+        for (String[] s : SECTIONS) {
             final String key = s[0];
             NavButton b = new NavButton(s[1], key.equals(active));
-            b.setBounds(Theme.px(Integer.parseInt(s[2])), Theme.px(14),
-                    Theme.px(Integer.parseInt(s[3])), Theme.px(39));
             b.addActionListener(e -> {
                 if (listener != null) {
                     listener.onNavigate(key);
                 }
             });
+            sections.add(b);
+            sectionSlots.add(new int[]{Integer.parseInt(s[2]), Integer.parseInt(s[3])});
             add(b);
         }
 
         // wordmark artwork, in the design's logo slot (Artwork 75x24 at 1230,22)
-        Logo logo = new Logo();
-        logo.setBounds(Theme.px(1230), Theme.px(22), Theme.px(75), Theme.px(24));
+        logo = new Logo();
         add(logo);
+
+        // the bar follows the window: place the children again on every width change
+        addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                layoutChildren();
+            }
+        });
+        layoutChildren();
+    }
+
+    /** The name the bar is showing right now: the saved one, or what is being typed. */
+    private String displayName = State.I.name;
+
+    /** Shows a name that has not been saved yet, so the bar keeps up with the field. */
+    public void previewName(String name) {
+        String next = name == null ? "" : name.trim();
+        if (next.isEmpty() || next.equals(displayName)) {
+            return;
+        }
+        displayName = next;
+        userName.setText(next);
+        layoutChildren();
+        repaint();
+    }
+
+    /** The name the bar is showing, for the checks. */
+    public String shownName() {
+        return displayName;
+    }
+
+    /** The four sections in the order they are drawn, right to left. */
+    public java.util.List<String> sectionLabels() {
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        for (NavButton b : sections) {
+            out.add(b.getText());
+        }
+        return out;
+    }
+
+    /** The chip grows with the name, so a longer name is never cut. */
+    private int chipWidth() {
+        int text = (int) Math.ceil(Ui.width(displayName, Theme.medium(12), true));
+        return Math.max(119, text + 32);
+    }
+
+    @Override
+    public void doLayout() {
+        layoutChildren();
+    }
+
+    /**
+     * The bar keeps the design's left cluster against the left edge and its
+     * right cluster (sections + wordmark) against the right edge, so it stays
+     * correct at any window width instead of drifting off a 1440px canvas.
+     */
+    private void layoutChildren() {
+        int w = getWidth() > 0 ? getWidth() : Theme.px(Theme.WIDTH);
+        int chip = chipWidth();
+
+        userName.setBounds(0, 0, Theme.px(chip), Theme.px(28));
+        userChip.setBounds(Theme.px(112), Theme.px(20), Theme.px(chip), Theme.px(28));
+        bell.setBounds(Theme.px(112 + chip + 12), Theme.px(12), Theme.px(44), Theme.px(44));
+        if (cityChip != null) {
+            cityChip.setBounds(w - Theme.px(239) - Theme.px(134), Theme.px(20), Theme.px(134), Theme.px(28));
+        }
+        logo.setBounds(w - Theme.px(135) - Theme.px(75), Theme.px(22), Theme.px(75), Theme.px(24));
+        for (int i = 0; i < sections.size(); i++) {
+            int[] slot = sectionSlots.get(i);
+            int fromRight = Theme.WIDTH - (slot[0] + slot[1]);
+            sections.get(i).setBounds(w - Theme.px(fromRight) - Theme.px(slot[1]), Theme.px(14),
+                    Theme.px(slot[1]), Theme.px(39));
+        }
     }
 
     @Override
@@ -148,13 +242,16 @@ public class TopNav extends JPanel {
     }
 
     private static class BellButton extends JButton {
-        BellButton() {
+        private final int unread;
+
+        BellButton(int unread) {
+            this.unread = unread;
             setContentAreaFilled(false);
             setBorderPainted(false);
             setFocusPainted(false);
             setOpaque(false);
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            setToolTipText("الإشعارات (3)");
+            setToolTipText(unread == 0 ? "الإشعارات" : "الإشعارات (" + unread + ")");
         }
 
         @Override
@@ -162,16 +259,18 @@ public class TopNav extends JPanel {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             Ui.bell(g2, Theme.fx(10), Theme.fx(12), Theme.fx(20), Theme.INK);
-            int d = Theme.px(18);
-            g2.setColor(Theme.NAVY);
-            g2.fillOval(Theme.px(20), Theme.px(6), d, d);
-            Font f = Theme.regular(11);
-            g2.setFont(f);
-            g2.setColor(Color.WHITE);
-            String n = "3";
-            int tw = (int) Ui.width(n, f, false);
-            java.awt.FontMetrics fm = g2.getFontMetrics();
-            g2.drawString(n, Theme.px(20) + (d - tw) / 2, Theme.px(6) + (d + fm.getAscent() - fm.getDescent()) / 2);
+            if (unread > 0) {
+                int d = Theme.px(18);
+                g2.setColor(Theme.NAVY);
+                g2.fillOval(Theme.px(20), Theme.px(6), d, d);
+                Font f = Theme.regular(11);
+                g2.setFont(f);
+                g2.setColor(Color.WHITE);
+                String n = String.valueOf(unread);
+                int tw = (int) Ui.width(n, f, false);
+                java.awt.FontMetrics fm = g2.getFontMetrics();
+                g2.drawString(n, Theme.px(20) + (d - tw) / 2, Theme.px(6) + (d + fm.getAscent() - fm.getDescent()) / 2);
+            }
             g2.dispose();
         }
     }
