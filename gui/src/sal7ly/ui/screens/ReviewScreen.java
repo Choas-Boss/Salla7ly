@@ -4,7 +4,6 @@ package sal7ly.ui.screens;
 import sal7ly.State;
 import sal7ly.api.RequestDto;
 import sal7ly.ui.Theme;
-import sal7ly.ui.Ui;
 import sal7ly.ui.components.Card;
 import sal7ly.ui.components.FlatButton;
 import sal7ly.ui.components.StepCard;
@@ -20,6 +19,7 @@ import java.awt.geom.Path2D;
  * 2. Client review submission after a completed repair request.
  */
 public class ReviewScreen extends JPanel {
+
     public interface Actions {
 
         // Technician onboarding submission.

@@ -192,13 +192,9 @@ public class ApiClient {
             }
 
             return response;
-        }
-        catch (IOException e)
-        {
-            throw new ApiException("Cannot reach server: " + e.getMessage(), 0);
-        }
-        catch (InterruptedException e)
-        {
+        } catch (IOException ex) {
+            throw new ApiException("Cannot reach server: " + ex.getMessage(), 0);
+        } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             throw new ApiException("Request interrupted.", 0);
         }
@@ -515,62 +511,6 @@ public class ApiClient {
     public JobPartDto decidePart(long requestId, long partId, boolean approve) {
         return request("POST", "/api/jobs/" + requestId + "/parts/" + partId + "/decision",
                 new DecidePartRequest(approve), JobPartDto.class);
-    }
-
-    // ============================================================
-    // Offers
-    // ============================================================
-
-    /**
-     * The offers on one request, as the server orders them.
-     *
-     * sortBy: "price" (cheapest first, then quickest), "time" (quickest first, then
-     * cheapest) or "rating" (highest rated first, then cheapest). The server rejects
-     * anything else with 400, so only those three keys are sent.
-     */
-    public List<OfferDto> getOffersForRequest(long requestId, String sortBy) {
-        Map<String, Object> query = new LinkedHashMap<>();
-        if (sortBy != null && !sortBy.isBlank()) query.put("sortBy", sortBy);
-
-        return request("GET", withQuery("/api/requests/" + requestId + "/offers", query),
-                null, listType(OfferDto.class));
-    }
-
-    /** POST /api/offers/{id}/accept - client only. The server rejects every other pending offer. */
-    public void acceptOffer(long offerId) {
-        request("POST", "/api/offers/" + offerId + "/accept", null, Void.class);
-    }
-
-    /** POST /api/offers/{id}/withdraw - technician only, and only while the offer is Pending. */
-    public void withdrawOffer(long offerId) {
-        request("POST", "/api/offers/" + offerId + "/withdraw", null, Void.class);
-    }
-
-    /** GET /api/offers/mine - the signed-in technician's own offers, newest first. */
-    public List<MyOfferDto> getMyOffers() {
-        return request("GET", "/api/offers/mine", null, listType(MyOfferDto.class));
-    }
-
-    // ============================================================
-    // Notifications
-    // ============================================================
-
-    /** GET /api/notifications - polling: pass the highest id already seen, or null for all. */
-    public List<NotificationDto> getNotifications(Long afterId, boolean onlyUnread) {
-        Map<String, Object> query = new LinkedHashMap<>();
-        if (afterId != null) query.put("afterId", afterId);
-        if (onlyUnread) query.put("onlyUnread", true);
-
-        return request("GET", withQuery("/api/notifications", query), null, listType(NotificationDto.class));
-    }
-
-    public int getUnreadNotificationCount() {
-        Integer count = request("GET", "/api/notifications/unread-count", null, Integer.class);
-        return count == null ? 0 : count;
-    }
-
-    public void markNotificationRead(long notificationId) {
-        request("POST", "/api/notifications/" + notificationId + "/read", null, Void.class);
     }
 
     // ============================================================
