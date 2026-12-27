@@ -93,6 +93,8 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
     }
 
     private void render() {
+        sal7ly.ui.components.TopNav.sessionName = TokenStore.get() == null || currentUser == null ? null
+                : accountName != null ? accountName : currentUser.user().fullName();
         if (onLanding) {
             renderLanding();
             return;
