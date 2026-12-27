@@ -37,6 +37,15 @@ public class TopNav extends JPanel {
             {"offers", "عروضي", "754", "74"},
             {"jobs", "شغلي والأرباح", "635", "111"},
             {"account", "حسابي", "557", "70"},
+            {"emergency", "\u0637\u0644\u0628\u0627\u062a \u0627\u0644\u0637\u0648\u0627\u0631\u0626", "419", "130"},
+    };
+
+    public static boolean clientMode = false;
+    private static final String[][] CLIENT_SECTIONS = {
+            {"home", "\u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629", "866", "90"},
+            {"orders", "\u0637\u0644\u0628\u0627\u062a\u064a", "774", "84"},
+            {"emergency", "\u0627\u0644\u0637\u0648\u0627\u0631\u0626", "674", "92"},
+            {"account", "\u062d\u0633\u0627\u0628\u064a", "588", "78"},
     };
 
     private final String active;
@@ -105,7 +114,7 @@ public class TopNav extends JPanel {
         }
 
         // sections, same four on every provider screen
-        for (String[] s : SECTIONS) {
+        for (String[] s : (clientMode ? CLIENT_SECTIONS : SECTIONS)) {
             final String key = s[0];
             NavButton b = new NavButton(s[1], key.equals(active));
             b.addActionListener(e -> {

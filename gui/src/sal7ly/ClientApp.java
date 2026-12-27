@@ -290,46 +290,37 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
                         JOptionPane.showMessageDialog(frame, "لا توجد أقسام متاحة لطلب الطوارئ.");
                         return;
                     }
-                    javax.swing.JComboBox<String> categories = new javax.swing.JComboBox<>();
-                    for (CategoryDto category : catalogCategories) {
-                        String label = firstNonBlank(category.nameAr(), category.nameEn(), "قسم " + category.id());
-                        categories.addItem(label + " (#" + category.id() + ")");
-                    }
-                    javax.swing.JTextField description = new javax.swing.JTextField();
-                    javax.swing.JTextField address = new javax.swing.JTextField();
-                    javax.swing.JTextField latitude = new javax.swing.JTextField();
-                    javax.swing.JTextField longitude = new javax.swing.JTextField();
-                    JPanel form = new JPanel(new java.awt.GridLayout(0, 1, 4, 4));
-                    form.add(new javax.swing.JLabel("القسم")); form.add(categories);
-                    form.add(new javax.swing.JLabel("وصف الحالة")); form.add(description);
-                    form.add(new javax.swing.JLabel("العنوان")); form.add(address);
-                    form.add(new javax.swing.JLabel("Latitude")); form.add(latitude);
-                    form.add(new javax.swing.JLabel("Longitude")); form.add(longitude);
-                    if (lookup.services() != null && !lookup.services().isEmpty()) {
-                        StringBuilder available = new StringBuilder("خدمات الطوارئ المتاحة:\n");
-                        for (EmergencyServiceDto item : lookup.services()) {
-                            available.append(item.name()).append(" — ")
-                                    .append(item.emergencyFee()).append(" ج.م — ")
-                                    .append(item.estimatedArrivalMinutes()).append(" دقيقة\n");
-                        }
-                        form.add(new javax.swing.JLabel("<html>" + available.toString().replace("\n", "<br>") + "</html>"));
-                    }
-                    int result = JOptionPane.showConfirmDialog(frame, form, "طلب طوارئ", JOptionPane.OK_CANCEL_OPTION);
-                    if (result != JOptionPane.OK_OPTION) return;
-                    if (description.getText().isBlank() || address.getText().isBlank()) {
-                        JOptionPane.showMessageDialog(frame, "اكتب وصف الحالة والعنوان.");
-                        return;
-                    }
-                    long categoryId = catalogCategories.get(categories.getSelectedIndex()).id();
-                    double lat = Double.parseDouble(latitude.getText().trim());
-                    double lon = Double.parseDouble(longitude.getText().trim());
-                    createEmergency(new CreateEmergencyRequest(categoryId, description.getText().trim(),
-                            lat, lon, address.getText().trim()));
+                    List<CategoryDto> cats = catalogCategories;
+                    show(() -> new sal7ly.ui.screens.EmergencyRequestScreen(cats, lookup.services(),
+                            ClientApp.this::sendEmergency), "emergency");
                 } catch (NumberFormatException ex) {
                     JOptionPane.showMessageDialog(frame, "اكتب Latitude وLongitude كأرقام صحيحة.");
                 } catch (Exception ex) {
                     JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex),
                             "تعذر تحميل بيانات الطوارئ", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
+    }
+
+    private void sendEmergency(sal7ly.ui.screens.EmergencyRequestScreen.Form form) {
+        if (CITY_ID == null) {
+            JOptionPane.showMessageDialog(frame, "City ID is missing (-Dsal7ly.cityId).");
+            return;
+        }
+        sal7ly.model.Models.CreateRepairRequestDto body = new sal7ly.model.Models.CreateRepairRequestDto(
+                CITY_ID, form.categoryId(), form.description(), true, Integer.valueOf(form.hazard() + 1),
+                new sal7ly.model.Models.RequestAddressDto(form.street(), form.building(), null, null, null, null));
+        new SwingWorker<RepairRequestDetailsDto, Void>() {
+            @Override protected RepairRequestDetailsDto doInBackground() { return api.createRepairRequest(body); }
+            @Override protected void done() {
+                try {
+                    long id = get().id();
+                    show(() -> new sal7ly.ui.screens.EmergencySentScreen(id, ClientApp.this::loadRequests,
+                            ClientApp.this::goLanding), "emergency");
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex),
+                            "\u0641\u0634\u0644 \u0627\u0644\u0625\u0631\u0633\u0627\u0644", JOptionPane.ERROR_MESSAGE);
                 }
             }
         }.execute();
@@ -517,7 +508,10 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
         }.execute();
     }
 
+    private AuthResponse currentUser;
+
     private void onLoggedIn(AuthResponse auth) {
+        currentUser = auth;
         if (auth == null || auth.user() == null) {
             JOptionPane.showMessageDialog(frame,
                     "استجابة تسجيل الدخول لا تحتوي على بيانات المستخدم.",
@@ -591,16 +585,12 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
                 protected void done() {
                     try {
                         RepairRequestDetailsDto details = get();
-                        String address = "";
-                        if (details.address() != null) {
-                            address = "\nالعنوان: " + safe(details.address().street())
-                                    + " " + safe(details.address().building());
-                        }
-                        JOptionPane.showMessageDialog(frame,
-                                "رقم الطلب: " + details.id()
-                                        + "\nالحالة: " + statusArabic(details.status())
-                                        + "\nالوصف: " + safe(details.description()) + address,
-                                "تفاصيل الطلب", JOptionPane.INFORMATION_MESSAGE);
+                        var where = details.address();
+                        String street = where == null ? "" : safe(where.street());
+                        String building = where == null ? "" : safe(where.building());
+                        show(() -> new sal7ly.ui.screens.ClientRequestDetailsScreen(details.id(),
+                                statusArabic(details.status()), safe(details.description()),
+                                street, building, ClientApp.this::loadRequests), "orders");
                     } catch (Exception ex) {
                         JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex),
                                 "تعذر تحميل الطلب", JOptionPane.ERROR_MESSAGE);
@@ -748,16 +738,22 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
             return;
         }
 
-        if ("orders".equals(key)) {
+        if ("emergency".equals(key)) {
+            openEmergencyRequest();
+        } else if ("orders".equals(key)) {
             loadRequests();
         } else if ("account".equals(key)) {
-            int choice = JOptionPane.showConfirmDialog(frame, "تسجيل الخروج؟", "حسابي",
-                    JOptionPane.YES_NO_OPTION);
-            if (choice == JOptionPane.YES_OPTION) {
-                api.clearSession();
-                pendingPhone = "";
-                goLanding();
-            }
+            var user = currentUser.user();
+            show(() -> new sal7ly.ui.screens.AccountSettingsPanel(user.fullName(), user.phone(), () -> api.getClientRequests(1, 100), () -> {
+                int choice = JOptionPane.showConfirmDialog(frame,
+                        "\u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062e\u0631\u0648\u062c\u061f", "",
+                        JOptionPane.YES_NO_OPTION);
+                if (choice == JOptionPane.YES_OPTION) {
+                    api.clearSession();
+                    pendingPhone = "";
+                    goLanding();
+                }
+            }), "account");
         } else {
             later("الصفحة دي", "باقي الفريق");
         }
@@ -782,6 +778,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
             double fit = Math.min((screen.width * 0.94) / Theme.WIDTH,
                     (screen.height * 0.90) / Theme.HEIGHT);
             Theme.setScale(Math.min(1.0, fit));
+            sal7ly.ui.components.TopNav.clientMode = true;
             ClientApp app = new ClientApp();
             app.frame.setLocationRelativeTo(null);
             app.frame.setVisible(true);

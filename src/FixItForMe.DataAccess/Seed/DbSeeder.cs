@@ -100,6 +100,16 @@ public static class DbSeeder
             );
         }
 
+        if (!await db.HazardTypes.AnyAsync())
+        {
+            db.HazardTypes.Add(new HazardType { Name = "Gas leak" });
+            await db.SaveChangesAsync();
+            db.HazardTypes.Add(new HazardType { Name = "Electrical danger" });
+            await db.SaveChangesAsync();
+            db.HazardTypes.Add(new HazardType { Name = "Water leak" });
+            await db.SaveChangesAsync();
+        }
+
         if (!await db.Users.AnyAsync(u => u.Role == UserRole.Admin))
         {
             db.Users.Add(new User

@@ -1,117 +1,96 @@
 package sal7ly.ui.screens;
 
+import sal7ly.model.Models.PagedResult;
+import sal7ly.model.Models.RepairRequestSummaryDto;
 import sal7ly.ui.Theme;
-import sal7ly.ui.components.*;
+import sal7ly.ui.components.FlatButton;
+import sal7ly.ui.components.RoundPanel;
 
 import javax.swing.*;
 import java.awt.*;
-import java.util.List;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
-/** Account settings. All numbers are design pixels of the 1440x1024 frame. */
+/** Account settings of the signed-in client. Numbers are design pixels. */
 public class AccountSettingsPanel extends JPanel {
 
-    private record Account(String fullName, String phone, boolean phoneVerified, String email,
-                           String status, String lastCity, int requestCount, List<String> items) {}
+    private final JLabel city;
+    private final JLabel count;
+    private final JLabel categories;
 
-    // بيانات ثابتة من الـ seed data (المستخدم رقم 3)
-    private static final Account SARA = new Account("سارة محمود", "+201200000003", true,
-            "sara@example.com", "active", "القاهرة", 2, List.of("Kitchen sink", "Refrigerator"));
-
-    private final TopNav.Listener router;
-
-    public AccountSettingsPanel(TopNav.Listener router) {
-        this.router = router;
+    public AccountSettingsPanel(String name, String phone,
+                                Supplier<PagedResult<RepairRequestSummaryDto>> requests, Runnable logout) {
         setLayout(null);
-        setBackground(Theme.PAGE);
-        setPreferredSize(new Dimension(Theme.px(Theme.WIDTH), Theme.px(Theme.HEIGHT)));
-        show(SARA);
-    }
+        setOpaque(false);
 
-    private void frame() {
-        removeAll();
-        place(this, new TopNav("account", true, router), 0, 0, 1440, 69);
-        place(this, new Footer(), 0, 931, 1440, 93);
-        text(this, "الرئيسية", Theme.regular(12), Theme.MUTED, JLabel.RIGHT, 1249, 98, 80, 24);
-        text(this, "‹", Theme.regular(12), Theme.MUTED, JLabel.CENTER, 1233, 98, 16, 24);
-        text(this, "إعدادات الحساب", Theme.bold(12), Theme.INK, JLabel.RIGHT, 1100, 98, 133, 24);
-        text(this, "إعدادات الحساب", Theme.bold(26), Theme.INK, JLabel.RIGHT, 336, 134, 768, 40);
-    }
+        text(this, "\u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629  \u2039  \u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0627\u0644\u062d\u0633\u0627\u0628",
+                Theme.regular(12), Theme.MUTED, 1000, 98, 329, 24);
+        text(this, "\u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0627\u0644\u062d\u0633\u0627\u0628",
+                Theme.bold(26), Theme.INK, 336, 134, 768, 40);
 
-    private void show(Account a) {
-        frame();
         RoundPanel card = new RoundPanel(Theme.SURFACE, Theme.LINE, 12);
+        place(this, card, 336, 187, 768, 290);
+        row(card, 0, "\u0627\u0644\u0627\u0633\u0645", name);
+        row(card, 1, "\u0631\u0642\u0645 \u0627\u0644\u0645\u0648\u0628\u0627\u064a\u0644", phone);
+        city = row(card, 2, "\u0645\u062f\u064a\u0646\u0629 \u0622\u062e\u0631 \u0637\u0644\u0628", "...");
+        count = row(card, 3, "\u0639\u062f\u062f \u0627\u0644\u0637\u0644\u0628\u0627\u062a", "...");
+        categories = row(card, 4, "\u0623\u0642\u0633\u0627\u0645 \u0637\u0644\u0628\u0627\u062a\u0643", "...");
+        row(card, 5, "\u062d\u0627\u0644\u0629 \u0627\u0644\u062d\u0633\u0627\u0628", "\u0646\u0634\u0637");
 
-        value(card, 0, "الاسم", a.fullName(), true);
+        JButton out = new FlatButton("\u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062e\u0631\u0648\u062c",
+                FlatButton.Variant.DANGER, Theme.R_CTRL, 15);
+        out.addActionListener(e -> logout.run());
+        place(this, out, 336, 505, 768, 50);
 
-        label(card, 1, "رقم الموبايل");
-        text(card, a.phone(), Theme.regular(15), Theme.INK, JLabel.LEFT, 25, y(1), 160, 28);
-        boolean ok = a.phoneVerified();
-        place(card, new Pill(ok ? "✓ موثّق" : "غير موثّق",
-                        ok ? new Color(0xECFDF3) : Theme.EMERGENCY_BG,
-                        ok ? new Color(0x067647) : Theme.EMERGENCY, Theme.R_CHIP, 12, false),
-                195, y(1) + 2, 80, 24);
-
-        value(card, 2, "البريد الإلكتروني", a.email() == null ? "غير مضاف" : a.email(), false);
-        value(card, 3, "مدينة آخر طلب", a.lastCity() == null ? "—" : a.lastCity(), false);
-        value(card, 4, "عدد الطلبات", String.valueOf(a.requestCount()), false);
-        value(card, 5, "أجهزة في طلباتك",
-                a.items().isEmpty() ? "لا يوجد" : String.join(" · ", a.items()), false);
-        value(card, 6, "حالة الحساب", switch (a.status()) {
-            case "active" -> "نشط";
-            case "suspended" -> "موقوف";
-            default -> "محذوف";
-        }, false);
-
-        place(this, card, 336, 187, 768, 334);
-        refresh();
+        load(requests);
     }
 
-    private static int y(int row) {
-        return 20 + row * 43;
+    private void load(Supplier<PagedResult<RepairRequestSummaryDto>> requests) {
+        new SwingWorker<PagedResult<RepairRequestSummaryDto>, Void>() {
+            @Override protected PagedResult<RepairRequestSummaryDto> doInBackground() {
+                return requests.get();
+            }
+            @Override protected void done() {
+                try {
+                    var result = get();
+                    var items = result.items();
+                    count.setText(String.valueOf(result.total()));
+                    city.setText(items.stream()
+                            .max((a, b) -> Long.compare(a.id(), b.id()))
+                            .map(r -> r.cityNameAr()).orElse("-"));
+                    String names = items.stream().map(r -> r.categoryNameAr())
+                            .filter(n -> n != null && !n.isBlank()).distinct()
+                            .collect(Collectors.joining(" \u00b7 "));
+                    categories.setText(names.isEmpty() ? "-" : names);
+                } catch (Exception ex) {
+                    city.setText("-");
+                    count.setText("-");
+                    categories.setText("-");
+                }
+            }
+        }.execute();
     }
 
-    private void label(JComponent card, int row, String title) {
-        text(card, title, Theme.regular(15), Theme.INK, JLabel.RIGHT, 563, y(row), 180, 28);
+    private static JLabel row(JComponent card, int index, String name, String value) {
+        int y = 20 + index * 43;
+        text(card, name, Theme.regular(15), Theme.MUTED, 543, y, 200, 28);
+        JLabel l = new JLabel(value, JLabel.LEFT);
+        l.setFont(index == 0 ? Theme.bold(15) : Theme.regular(15));
+        l.setForeground(Theme.INK);
+        place(card, l, 25, y, 500, 28);
+        return l;
     }
 
-    private void value(JComponent card, int row, String title, String value, boolean bold) {
-        label(card, row, title);
-        JLabel l = text(card, value, bold ? Theme.bold(15) : Theme.regular(15), Theme.INK,
-                JLabel.LEFT, 25, y(row), 525, 28);
-        l.setToolTipText(value);
-    }
-
-    private void refresh() {
-        revalidate();
-        repaint();
+    private static void text(JComponent parent, String value, Font font, Color color,
+                             int x, int y, int w, int h) {
+        JLabel l = new JLabel(value, JLabel.RIGHT);
+        l.setFont(font);
+        l.setForeground(color);
+        place(parent, l, x, y, w, h);
     }
 
     private static void place(JComponent parent, JComponent child, int x, int y, int w, int h) {
         child.setBounds(Theme.px(x), Theme.px(y), Theme.px(w), Theme.px(h));
         parent.add(child);
-    }
-
-    private static JLabel text(JComponent parent, String value, Font font, Color color, int align,
-                               int x, int y, int w, int h) {
-        JLabel l = new JLabel(value, align);
-        l.setFont(font);
-        l.setForeground(color);
-        place(parent, l, x, y, w, h);
-        return l;
-    }
-
-    public static void main(String[] args) {
-        Theme.load();
-        Rectangle screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
-        Theme.setScale(Math.min(1.0, Math.min((screen.width - 20) / (double) Theme.WIDTH,
-                (screen.height - 50) / (double) Theme.HEIGHT)));
-        SwingUtilities.invokeLater(() -> {
-            JFrame frame = new JFrame("صلحلي");
-            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            frame.setContentPane(new AccountSettingsPanel(null));
-            frame.pack();
-            frame.setLocationRelativeTo(null);
-            frame.setVisible(true);
-        });
     }
 }
