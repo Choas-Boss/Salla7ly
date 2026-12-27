@@ -12,7 +12,7 @@ import sal7ly.ui.screens.IdentityScreen;
 import sal7ly.ui.screens.NotificationsScreen;
 import sal7ly.ui.screens.NotVerifiedScreen;
 import sal7ly.ui.screens.PortfolioScreen;
-import sal7ly.ui.screens.ReviewScreen;
+
 import sal7ly.ui.screens.VerificationStatusScreen;
 import sal7ly.ui.screens.EarningsScreen;
 import sal7ly.ui.screens.EmergencyQuoteSentScreen;
@@ -27,7 +27,7 @@ import sal7ly.ui.screens.OffersScreen;
 import sal7ly.ui.screens.ProfileScreen;
 import sal7ly.ui.screens.QuoteScreen;
 import sal7ly.ui.screens.RequestDetailsScreen;
-
+import sal7ly.ui.screens.OnboardingReviewScreen;
 import javax.imageio.ImageIO;
 import javax.swing.JPanel;
 import java.awt.Graphics2D;
@@ -209,7 +209,7 @@ public class Shot {
             public void back() { }
         }), "account", true, s -> { }));
 
-        add("13-onboarding-review", () -> App.compose(new ReviewScreen(new ReviewScreen.Actions() {
+        add("13-onboarding-review", () -> App.compose(new OnboardingReviewScreen(new OnboardingReviewScreen.Actions() {
             public void submit() { }
             public void back() { }
         }), "account", true, s -> { }));

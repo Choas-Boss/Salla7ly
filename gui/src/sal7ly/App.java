@@ -17,7 +17,7 @@ import sal7ly.ui.screens.IdentityScreen;
 import sal7ly.ui.screens.NotificationsScreen;
 import sal7ly.ui.screens.NotVerifiedScreen;
 import sal7ly.ui.screens.PortfolioScreen;
-import sal7ly.ui.screens.ReviewScreen;
+
 import sal7ly.ui.screens.VerificationStatusScreen;
 import sal7ly.ui.screens.EarningsScreen;
 import sal7ly.ui.screens.EmergencyQuoteSentScreen;
@@ -30,7 +30,7 @@ import sal7ly.ui.screens.OffersScreen;
 import sal7ly.ui.screens.ProfileScreen;
 import sal7ly.ui.screens.TypeScreen;
 import sal7ly.util.ErrorHandler;
-
+import sal7ly.ui.screens.OnboardingReviewScreen;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;

@@ -18,4 +18,6 @@ public interface IApiClient {
     void createReview(int requestId, int rating, String comment);
 
     List<OfferDto> getOffers(int requestId);
+
+    RequestDto createEmergencyRequest(String description) throws ApiException;
 }
