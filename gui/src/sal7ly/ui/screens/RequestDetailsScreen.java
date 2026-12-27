@@ -317,4 +317,4 @@ public class RequestDetailsScreen extends JPanel {
             g2.dispose();
         }
     }
-}
+}

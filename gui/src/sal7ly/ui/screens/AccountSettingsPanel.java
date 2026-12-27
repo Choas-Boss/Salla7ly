@@ -11,9 +11,8 @@ import java.util.List;
 public class AccountSettingsPanel extends JPanel {
 
     private record Account(String fullName, String phone, boolean phoneVerified, String email,
+                           String status, String lastCity, int requestCount, List<String> items) {}
 
-
-String status, String lastCity, int requestCount, List<String> items) {}
     // بيانات ثابتة من الـ seed data (المستخدم رقم 3)
     private static final Account SARA = new Account("سارة محمود", "+201200000003", true,
             "sara@example.com", "active", "القاهرة", 2, List.of("Kitchen sink", "Refrigerator"));

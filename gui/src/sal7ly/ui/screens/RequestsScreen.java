@@ -119,6 +119,17 @@ public class RequestsScreen extends JPanel {
 
         int lx = 18;
         final RequestDto req = r;
+
+        // الفريم 22:635: زرار «عرض العروض» في صف الكارت، 119x44 على x=25 وy=29،
+        // وهو المدخل لشاشة مقارنة العروض.
+        if ("Open".equals(r.status)) {
+            FlatButton offers = new FlatButton("عرض العروض", FlatButton.Variant.SECONDARY, Theme.R_CTRL, 16);
+            offers.setBounds(Theme.px(25), Theme.px(29), Theme.px(119), Theme.px(44));
+            offers.addActionListener(e -> actions.openOffers(req));
+            p.add(offers);
+            lx = 25 + 119 + 12;
+        }
+
         String actionText = null;
         Runnable action = null;
         if ("Open".equals(r.status) || "Assigned".equals(r.status) || "InProgress".equals(r.status)) {
@@ -240,4 +251,4 @@ public class RequestsScreen extends JPanel {
             g2.dispose();
         }
     }
-}
+}

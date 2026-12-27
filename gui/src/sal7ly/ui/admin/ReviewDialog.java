@@ -85,4 +85,4 @@ public class ReviewDialog extends JDialog
             view.setText("Cannot preview: " + e.getMessage());
         }
     }
-}
+}

@@ -42,7 +42,6 @@ public final class Models {
 
     // ---------------- Generic paging ----------------
 
-
     public record PagedResult<T>(List<T> items, int total, int page, int pageSize) {}
 
     // ---------------- Admin ----------------
