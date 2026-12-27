@@ -44,14 +44,6 @@ public class MockApiClient implements IApiClient {
             new RequestDto(3, "إصلاح تسريب حوض المطبخ", "سباكة", "مدينة السادات", "Completed", false, 2, 280));
     }
 
-        public RequestDto createEmergencyRequest(String description) throws ApiException {
-        delay();
-        if (description == null || description.trim().length() < 5) throw new ApiException("اكتب وصف مختصر للمشكلة");
-        String t = description.trim();
-        return new RequestDto(99, t.length() > 45 ? t.substring(0, 45) + "..." : t,
-                "سباكة", "مدينة السادات", "Open", true, 0, 0);
-    }
-
     public void createReview(int requestId, int rating, String comment) throws ApiException {
         delay();
         if (rating < 1 || rating > 5) throw new ApiException("اختاري تقييم من 1 لـ 5");

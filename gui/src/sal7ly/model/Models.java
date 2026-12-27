@@ -139,6 +139,7 @@ public final class Models {
             String nameAr,
             boolean requiresLicense
     ) {}
+
     public record ServiceDto(
             int id,
             long categoryId,
