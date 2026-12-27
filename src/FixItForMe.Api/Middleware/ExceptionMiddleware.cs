@@ -16,6 +16,7 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
         {
             var (status, title) = ex switch
             {
+                UnauthorizedException => (401, "Unauthorized"),
                 NotFoundException      => (404, "Not Found"),
                 ForbiddenException     => (403, "Forbidden"),
                 AppValidationException => (400, "Validation Error"),

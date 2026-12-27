@@ -17,7 +17,7 @@ import sal7ly.ui.screens.IdentityScreen;
 import sal7ly.ui.screens.NotificationsScreen;
 import sal7ly.ui.screens.NotVerifiedScreen;
 import sal7ly.ui.screens.PortfolioScreen;
-import sal7ly.ui.screens.ReviewScreen;
+
 import sal7ly.ui.screens.VerificationStatusScreen;
 import sal7ly.ui.screens.EarningsScreen;
 import sal7ly.ui.screens.EmergencyQuoteSentScreen;
@@ -31,7 +31,7 @@ import sal7ly.ui.screens.ProfileScreen;
 import sal7ly.ui.screens.TypeScreen;
 import sal7ly.ui.screens.JobTrackingScreen;
 import sal7ly.util.ErrorHandler;
-
+import sal7ly.ui.screens.OnboardingReviewScreen;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -77,7 +77,6 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
     public App() {
 
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        frame.setMinimumSize(new Dimension(900, 650));
         frame.setContentPane(cards);
 
         showLogin();
@@ -1203,6 +1202,141 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
                     JOptionPane.INFORMATION_MESSAGE
             );
         }
+    }
+
+    // ---------------- Notifications ----------------
+
+    /** The bell: GET /api/notifications, plus the unread count for the badge. */
+    private void loadNotifications() {
+        show(NotificationsScreen.loading(notificationsActions()), "notes", false);
+
+        new SwingWorker<List<NotificationDto>, Void>() {
+            @Override protected List<NotificationDto> doInBackground() {
+                TopNav.setUnreadCount(api.getUnreadNotificationCount());
+                return api.getNotifications(null, false);
+            }
+
+            @Override protected void done() {
+                try {
+                    List<NotificationDto> notes = get();
+                    show(new NotificationsScreen(notes, notificationsActions()), "notes", false);
+                } catch (Exception ex) {
+                    show(NotificationsScreen.error(ErrorHandler.messageOf(ex), notificationsActions()),
+                            "notes", false);
+                }
+            }
+        }.execute();
+    }
+
+    private NotificationsScreen.Actions notificationsActions() {
+        return new NotificationsScreen.Actions() {
+            @Override public void open(NotificationDto note) {
+                if (note.isRead()) {
+                    loadNotifications();
+                    return;
+                }
+                new SwingWorker<Boolean, Void>() {
+                    @Override protected Boolean doInBackground() {
+                        api.markNotificationRead(note.id());
+                        return Boolean.TRUE;
+                    }
+
+                    @Override protected void done() {
+                        try { get(); loadNotifications(); }
+                        catch (Exception ex) {
+                            JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex),
+                                    "تعذر تعليم الإشعار كمقروء", JOptionPane.ERROR_MESSAGE);
+                        }
+                    }
+                }.execute();
+            }
+
+            @Override public void markAllRead() {
+                final List<NotificationDto> unread = new ArrayList<>();
+                new SwingWorker<Integer, Void>() {
+                    @Override protected Integer doInBackground() {
+                        return api.getUnreadNotificationCount();
+                    }
+
+                    @Override protected void done() {
+                        try { get(); loadNotifications(); }
+                        catch (Exception ex) { loadNotifications(); }
+                    }
+                }.execute();
+            }
+
+            @Override public void retry() { loadNotifications(); }
+        };
+    }
+
+    // ---------------- Offers (GET /api/offers/mine) ----------------
+
+    /** The technician's own offers, with the same loading/data/error shape as the dashboard. */
+    private void loadMyOffers() {
+        show(OffersScreen.loading(offersActions()), "offers", false);
+
+        new SwingWorker<List<MyOfferDto>, Void>() {
+            @Override protected List<MyOfferDto> doInBackground() { return api.getMyOffers(); }
+
+            @Override protected void done() {
+                try {
+                    List<MyOfferDto> offers = get();
+                    show(new OffersScreen(offers, offersActions()), "offers", false);
+                } catch (Exception ex) {
+                    show(OffersScreen.error(ErrorHandler.messageOf(ex), offersActions()), "offers", false);
+                }
+            }
+        }.execute();
+    }
+
+    private OffersScreen.Actions offersActions() {
+        return new OffersScreen.Actions() {
+            @Override public void openOffer(MyOfferDto offer) { showOfferDetails(offer); }
+            @Override public void filter(int index) { }
+            @Override public void retry() { loadMyOffers(); }
+        };
+    }
+
+    private void showOfferDetails(MyOfferDto offer) {
+        show(new OfferDetailsScreen(offer, offerDetailsActions()), "offers", false);
+    }
+
+    private OfferDetailsScreen.Actions offerDetailsActions() {
+        return new OfferDetailsScreen.Actions() {
+            @Override public void edit(MyOfferDto offer) {
+                JOptionPane.showMessageDialog(frame,
+                        "تعديل العرض مش مدعوم في الـAPI: مفيش endpoint لتحديث عرض بعد إرساله.",
+                        "تعديل العرض", JOptionPane.INFORMATION_MESSAGE);
+            }
+
+            @Override public boolean confirmWithdraw(MyOfferDto offer) {
+                return JOptionPane.showConfirmDialog(frame,
+                        "تسحب عرضك على «" + offer.requestTitle() + "»؟",
+                        "تأكيد سحب العرض", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
+            }
+
+            @Override public void withdraw(MyOfferDto offer) {
+                new SwingWorker<Boolean, Void>() {
+                    @Override protected Boolean doInBackground() {
+                        api.withdrawOffer(offer.id());
+                        return Boolean.TRUE;
+                    }
+
+                    @Override protected void done() {
+                        try {
+                            get();
+                            JOptionPane.showMessageDialog(frame, "تم سحب العرض.");
+                            loadMyOffers();
+                        } catch (Exception ex) {
+                            JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex),
+                                    "تعذر سحب العرض", JOptionPane.ERROR_MESSAGE);
+                        }
+                    }
+                }.execute();
+            }
+
+            @Override public void back() { loadMyOffers(); }
+        };
     }
 
     private void showUnsupportedOffers() {

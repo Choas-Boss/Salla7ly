@@ -1,6 +1,8 @@
 package sal7ly;
 
 import sal7ly.api.ApiClient;
+import sal7ly.api.ApiException;
+import sal7ly.api.OfferDto;
 import sal7ly.api.RequestDto;
 import sal7ly.api.TokenStore;
 import sal7ly.model.Models.AuthResponse;
@@ -18,10 +20,11 @@ import sal7ly.model.Models.ResetPasswordRequest;
 import sal7ly.model.Models.VerifyOtpRequest;
 import sal7ly.ui.Theme;
 import sal7ly.ui.screens.AuthScreen;
+import sal7ly.ui.screens.ClientOfferDetailsScreen;
 import sal7ly.ui.screens.LandingScreen;
 import sal7ly.ui.screens.NewRequestPanel;
+import sal7ly.ui.screens.OfferCompareScreen;
 import sal7ly.ui.screens.RequestsScreen;
-import sal7ly.ui.screens.ReviewScreen;
 import sal7ly.ui.screens.TypeScreen;
 import sal7ly.util.ErrorHandler;
 
@@ -65,7 +68,6 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
 
     public ClientApp() {
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        frame.setMinimumSize(new Dimension(700, 520));
         cards.setBackground(Theme.PAGE);
         frame.setContentPane(cards);
         goLanding();
@@ -119,7 +121,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
         } else {
             fit = Math.min(d.width / (double) Theme.WIDTH, d.height / (double) Theme.HEIGHT);
         }
-        fit = Math.max(0.5, Math.min(fit, 1.5));
+        fit = Math.min(fit, 1.5);
         if (Math.abs(fit - Theme.scale()) < 0.01) return;
 
         if (onLanding && landingScroll != null) {
@@ -550,9 +552,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
 
         @Override
         public void openOffers(RequestDto request) {
-            JOptionPane.showMessageDialog(frame,
-                    "عرض العروض غير متاح حاليًا؛ الـBackend لا يوفّر Offers API في Swagger الحالي.",
-                    "العروض غير متاحة", JOptionPane.INFORMATION_MESSAGE);
+            loadOffers(request);
         }
 
         @Override
@@ -701,41 +701,208 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
 
     // ---------------- Reviews ----------------
 
+    /**
+     * "قيّم الفني" on a finished request.
+     *
+     * The design's review form (Flow 10 /bookings/:id/review) is not built yet, and the
+     * ReviewScreen in this folder is the technician onboarding step, not a rating form.
+     * So this collects the same two fields in a dialog and posts the real endpoint
+     * (POST /api/reviews); the screen can replace it when that frame is built.
+     */
     private void openReview(RequestDto request) {
-        ReviewScreen.Actions actions = new ReviewScreen.Actions() {
+        javax.swing.JComboBox<Integer> rating = new javax.swing.JComboBox<>(
+                new Integer[]{5, 4, 3, 2, 1});
+        javax.swing.JTextField comment = new javax.swing.JTextField();
+        JPanel form = new JPanel(new java.awt.GridLayout(0, 1, 4, 4));
+        form.add(new javax.swing.JLabel("التقييم من 5"));
+        form.add(rating);
+        form.add(new javax.swing.JLabel("تعليق (اختياري)"));
+        form.add(comment);
+
+        int result = JOptionPane.showConfirmDialog(frame, form,
+                "قيّم: " + request.title, JOptionPane.OK_CANCEL_OPTION);
+        if (result != JOptionPane.OK_OPTION) return;
+
+        int stars = (Integer) rating.getSelectedItem();
+        String note = comment.getText().trim();
+
+        new SwingWorker<Boolean, Void>() {
             @Override
-            public void submit(ReviewScreen from, int rating, String comment) {
-                new SwingWorker<Boolean, Void>() {
-                    @Override
-                    protected Boolean doInBackground() {
-                        api.createReview(new CreateReviewRequest(request.id, rating, comment));
-                        return Boolean.TRUE;
-                    }
+            protected Boolean doInBackground() {
+                api.createReview(new CreateReviewRequest(request.id, stars,
+                        note.isEmpty() ? null : note));
+                return Boolean.TRUE;
+            }
 
-                    @Override
-                    protected void done() {
-                        try {
-                            get();
-                            ReviewScreen.Actions sentActions = new ReviewScreen.Actions() {
-                                @Override public void submit(ReviewScreen ignored, int ignoredRating, String ignoredComment) { }
-                                @Override public void back() { loadRequests(); }
-                            };
-                            show(() -> ReviewScreen.sent(request.title, rating, comment, sentActions), "orders");
-                        } catch (Exception ex) {
-                            from.setBusy(false);
-                            from.showError(ErrorHandler.messageOf(ex));
-                        }
-                    }
+            @Override
+            protected void done() {
+                try {
+                    get();
+                    JOptionPane.showMessageDialog(frame, "تم إرسال تقييمك، شكرًا.");
+                    loadRequests();
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex),
+                            "تعذر إرسال التقييم", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
+    }
 
-                }.execute();
+    // ---------------- Offers ----------------
+
+    /**
+     * GET /api/requests/{id}/offers in a SwingWorker, the same shape as loadRequests:
+     * a loading screen first, then the offers, or the error screen with a retry button.
+     * The fetch happens off the EDT; every screen is built back on it in done().
+     */
+    /**
+     * The offers last shown, so "رجوع للمقارنة" can rebuild the compare screen without another
+     * request. We keep the data, not the screen: a screen is laid out at the scale it was
+     * built at, and refit() rebuilds the current screen from its factory on a window resize.
+     */
+    private List<OfferDto> lastOffers;
+
+    private void loadOffers(RequestDto request) {
+        show(() -> OfferCompareScreen.loading(offersActions(request)), "orders");
+
+        new SwingWorker<List<OfferDto>, Void>() {
+            @Override
+            protected List<OfferDto> doInBackground() {
+                return api.getOffersForRequest(request.id, "price");
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    final List<OfferDto> offers = get();
+                    lastOffers = offers;
+                    show(() -> new OfferCompareScreen(offers, offersActions(request)), "orders");
+                } catch (Exception ex) {
+                    String message = ErrorHandler.messageOf(ex);
+                    show(() -> OfferCompareScreen.error(message, offersActions(request)), "orders");
+                }
+            }
+        }.execute();
+    }
+
+    private OfferCompareScreen.Actions offersActions(RequestDto request) {
+        return new OfferCompareScreen.Actions() {
+            @Override
+            public void openOffer(OfferDto offer) {
+                show(() -> new ClientOfferDetailsScreen(offer, offerRows(offer),
+                        detailsActions(request), false), "orders");
+            }
+
+            @Override
+            public void accept(OfferDto offer) {
+                confirmAccept(request, offer);
             }
 
             @Override
             public void back() {
                 loadRequests();
             }
+
+            @Override
+            public void retry() {
+                loadOffers(request);
+            }
         };
-        show(() -> new ReviewScreen(request, actions), "orders");
+    }
+
+    /**
+     * تفاصيل العرض (Flow 7) - his screen, fed with the row the compare screen already holds.
+     * The profile button stays hidden until the public technician profile (Flow 16) exists.
+     */
+    private ClientOfferDetailsScreen.Actions detailsActions(RequestDto request) {
+        return new ClientOfferDetailsScreen.Actions() {
+            @Override
+            public void accept(OfferDto offer) {
+                confirmAccept(request, offer);
+            }
+
+            @Override
+            public void backToCompare() {
+                final List<OfferDto> offers = lastOffers;
+                if (offers != null) {
+                    show(() -> new OfferCompareScreen(offers, offersActions(request)), "orders");
+                } else {
+                    loadOffers(request);
+                }
+            }
+
+            @Override
+            public void backToRequests() {
+                loadRequests();
+            }
+
+            @Override
+            public void openProfile(OfferDto offer) {
+                JOptionPane.showMessageDialog(frame,
+                        "الملف العام للفني (Flow 16) لسه مش مبني.",
+                        "الملف العام للفني", JOptionPane.INFORMATION_MESSAGE);
+            }
+        };
+    }
+
+    /**
+     * The design's price breakdown, when the API sends both money fields. When either is
+     * missing the screen shows the total on its own, which is what his file does with no rows.
+     */
+    private static List<ClientOfferDetailsScreen.Row> offerRows(OfferDto offer) {
+        List<ClientOfferDetailsScreen.Row> rows = new ArrayList<>();
+        if (offer.getServicePrice() != null && offer.getPartsPrice() != null) {
+            rows.add(new ClientOfferDetailsScreen.Row("سعر الخدمة (المصنعية)", money(offer.getServicePrice())));
+            rows.add(new ClientOfferDetailsScreen.Row("قطع الغيار", money(offer.getPartsPrice())));
+        }
+        return rows;
+    }
+
+    private static String money(java.math.BigDecimal value) {
+        return value.stripTrailingZeros().toPlainString() + " ج.م";
+    }
+
+    /** POST /api/offers/{id}/accept after a confirmation, then reload the offers. */
+    private void confirmAccept(RequestDto request, OfferDto offer) {
+        int choice = JOptionPane.showConfirmDialog(frame,
+                "تقبل عرض " + offer.getTechnicianName() + " بـ " + offer.getPrice() + " ج.م؟"
+                        + "\nباقي العروض على الطلب هتتقفل، والطلب هيتحول لـ \"تم اختيار فني\".",
+                "تأكيد قبول العرض", JOptionPane.YES_NO_OPTION);
+        if (choice != JOptionPane.YES_OPTION) return;
+
+        new SwingWorker<Boolean, Void>() {
+            @Override
+            protected Boolean doInBackground() {
+                api.acceptOffer(offer.getId());
+                return Boolean.TRUE;
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    get();
+                    JOptionPane.showMessageDialog(frame, "تم قبول العرض، وباقي العروض اتقفلت.");
+                    loadOffers(request);
+                } catch (Exception ex) {
+                    Throwable cause = ex instanceof java.util.concurrent.ExecutionException
+                            && ex.getCause() != null ? ex.getCause() : ex;
+                    int status = cause instanceof ApiException ? ((ApiException) cause).status() : 0;
+                    if (status == 409) {
+                        JOptionPane.showMessageDialog(frame,
+                                "في حد سبقك وقبل عرض على الطلب ده. بنحدّث العروض دلوقتي.",
+                                "الطلب اتغير", JOptionPane.WARNING_MESSAGE);
+                        loadOffers(request);
+                    } else if (status == 403) {
+                        JOptionPane.showMessageDialog(frame,
+                                "الطلب ده مش بتاع حسابك، أو الجلسة مش جلسة عميل.",
+                                "مش مسموح", JOptionPane.WARNING_MESSAGE);
+                    } else {
+                        JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex),
+                                "تعذر قبول العرض", JOptionPane.ERROR_MESSAGE);
+                    }
+                }
+            }
+        }.execute();
     }
 
     private void onNavigate(String key) {
