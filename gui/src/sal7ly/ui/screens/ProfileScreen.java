@@ -125,7 +125,7 @@ public class ProfileScreen extends JPanel {
                 years = Integer.parseInt(normalizeDigits(yearsText));
                 if (years < 0) throw new NumberFormatException();
             } catch (NumberFormatException ex) {
-                JOptionPane.showMessageDialog(this, "اكتب عدد سنوات خبرة صحيحًا.");
+                sal7ly.ui.components.AppDialog.showMessageDialog(this, "اكتب عدد سنوات خبرة صحيحًا.");
                 return;
             }
         }
@@ -135,7 +135,7 @@ public class ProfileScreen extends JPanel {
             List<Long> cities = parseIds(cityIds.getText());
             actions.save(bio.getText().trim(), years, acceptsEmergencies.isSelected(), categories, cities);
         } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(this,
+            sal7ly.ui.components.AppDialog.showMessageDialog(this,
                     "اكتب معرّفات التخصصات والمدن كأرقام مفصولة بفواصل.",
                     "بيانات التغطية غير صحيحة", JOptionPane.WARNING_MESSAGE);
         }

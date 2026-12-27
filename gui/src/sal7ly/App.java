@@ -422,7 +422,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
                 },
                 ignored -> {
 
-                    JOptionPane.showMessageDialog(
+                    sal7ly.ui.components.AppDialog.showMessageDialog(
                             frame,
                             "تم تغيير كلمة المرور. سجّل الدخول الآن."
                     );
@@ -465,7 +465,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
                     get();
 
-                    JOptionPane.showMessageDialog(
+                    sal7ly.ui.components.AppDialog.showMessageDialog(
                             frame,
                             "تم طلب إرسال كود جديد."
                     );
@@ -508,7 +508,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
         if (!"Technician".equals(role)) {
 
-            JOptionPane.showMessageDialog(
+            sal7ly.ui.components.AppDialog.showMessageDialog(
                     frame,
                     "حساب العميل يتم تشغيله من تطبيق العميل.",
                     "نوع حساب مختلف",
@@ -572,7 +572,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
                 } catch (Exception ex) {
 
-                    JOptionPane.showMessageDialog(
+                    sal7ly.ui.components.AppDialog.showMessageDialog(
                             frame,
                             ErrorHandler.messageOf(ex),
                             "تعذر تحميل الطلبات الواردة",
@@ -601,7 +601,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
                         @Override public void back() { loadDashboard(); }
                     }), "emergency", false);
                 } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex),
+                    sal7ly.ui.components.AppDialog.showMessageDialog(frame, ErrorHandler.messageOf(ex),
                             "\u062a\u0639\u0630\u0631 \u062a\u062d\u0645\u064a\u0644 \u0637\u0644\u0628\u0627\u062a \u0627\u0644\u0637\u0648\u0627\u0631\u0626",
                             JOptionPane.ERROR_MESSAGE);
                 }
@@ -624,7 +624,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
             @Override
             public void openRequest(String requestTitle) {
 
-                JOptionPane.showMessageDialog(
+                sal7ly.ui.components.AppDialog.showMessageDialog(
                         frame,
                         requestTitle,
                         "طلب وارد",
@@ -646,7 +646,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
                         + "\nطوارئ: " + (request.isEmergency() ? "نعم" : "لا")
                         + "\nالوصف: " + description;
 
-                JOptionPane.showMessageDialog(
+                sal7ly.ui.components.AppDialog.showMessageDialog(
                         frame,
                         message,
                         "تفاصيل الطلب الوارد",
@@ -717,7 +717,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
                 } catch (Exception ex) {
 
-                    JOptionPane.showMessageDialog(
+                    sal7ly.ui.components.AppDialog.showMessageDialog(
                             frame,
                             ErrorHandler.messageOf(ex),
                             "تعذر تحميل الملف الشخصي",
@@ -784,7 +784,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
                     area.setLineWrap(true);
                     area.setWrapStyleWord(true);
 
-                    JOptionPane.showMessageDialog(
+                    sal7ly.ui.components.AppDialog.showMessageDialog(
                             frame,
                             new javax.swing.JScrollPane(area),
                             "تقييمات الفني",
@@ -793,7 +793,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
                 } catch (Exception ex) {
 
-                    JOptionPane.showMessageDialog(
+                    sal7ly.ui.components.AppDialog.showMessageDialog(
                             frame,
                             ErrorHandler.messageOf(ex),
                             "تعذر تحميل التقييمات",
@@ -843,7 +843,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
                     get();
 
-                    JOptionPane.showMessageDialog(
+                    sal7ly.ui.components.AppDialog.showMessageDialog(
                             frame,
                             "تم حفظ الملف الشخصي والتغطية."
                     );
@@ -852,7 +852,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
                 } catch (Exception ex) {
 
-                    JOptionPane.showMessageDialog(
+                    sal7ly.ui.components.AppDialog.showMessageDialog(
                             frame,
                             ErrorHandler.messageOf(ex),
                             "تعذر حفظ الملف الشخصي",
@@ -916,7 +916,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
                 } catch (Exception ex) {
 
-                    JOptionPane.showMessageDialog(
+                    sal7ly.ui.components.AppDialog.showMessageDialog(
                             frame,
                             ErrorHandler.messageOf(ex),
                             "تعذر تحميل المستندات",
@@ -958,7 +958,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
                     get();
 
-                    JOptionPane.showMessageDialog(
+                    sal7ly.ui.components.AppDialog.showMessageDialog(
                             frame,
                             "تم رفع المستند إلى السيرفر."
                     );
@@ -967,7 +967,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
                 } catch (Exception ex) {
 
-                    JOptionPane.showMessageDialog(
+                    sal7ly.ui.components.AppDialog.showMessageDialog(
                             frame,
                             ErrorHandler.messageOf(ex),
                             "فشل رفع المستند",
@@ -1004,7 +1004,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
         } catch (NumberFormatException ex) {
 
-            JOptionPane.showMessageDialog(
+            sal7ly.ui.components.AppDialog.showMessageDialog(
                     frame,
                     "رقم الطلب لازم يكون عددًا صحيحًا."
             );
@@ -1091,7 +1091,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
                 } catch (Exception ex) {
 
-                    JOptionPane.showMessageDialog(
+                    sal7ly.ui.components.AppDialog.showMessageDialog(
                             frame,
                             ErrorHandler.messageOf(ex),
                             "تعذر تحميل تفاصيل قطع الغيار",
@@ -1223,7 +1223,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
             case "offers" -> showUnsupportedOffers();
 
-            default -> JOptionPane.showMessageDialog(
+            default -> sal7ly.ui.components.AppDialog.showMessageDialog(
                     frame,
                     "لا توجد شاشة أو API متاح لهذا القسم في Swagger الحالي.",
                     "غير متاح",
@@ -1234,7 +1234,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
     private void showUnsupportedOffers() {
 
-        JOptionPane.showMessageDialog(
+        sal7ly.ui.components.AppDialog.showMessageDialog(
                 frame,
                 "وظائف إرسال/استقبال عروض الأسعار غير متاحة لأن Swagger الحالي لا يحتوي على Offers endpoints.",
                 "العروض غير متاحة",

@@ -643,7 +643,7 @@ public class ReviewScreen extends JPanel {
 
         } else {
 
-            JOptionPane.showMessageDialog(
+            sal7ly.ui.components.AppDialog.showMessageDialog(
                     this,
                     message,
                     "خطأ",

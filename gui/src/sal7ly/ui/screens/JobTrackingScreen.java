@@ -434,7 +434,7 @@ public class JobTrackingScreen extends JPanel {
         form.add(new JLabel("الكمية:"));
         form.add(qtyField);
 
-        int result = JOptionPane.showConfirmDialog(
+        int result = sal7ly.ui.components.AppDialog.showConfirmDialog(
                 this,
                 form,
                 "اقتراح قطعة غيار",
@@ -449,7 +449,7 @@ public class JobTrackingScreen extends JPanel {
         String name = nameField.getText().trim();
 
         if (name.isEmpty()) {
-            JOptionPane.showMessageDialog(
+            sal7ly.ui.components.AppDialog.showMessageDialog(
                     this,
                     "اكتب اسم قطعة الغيار."
             );
@@ -467,7 +467,7 @@ public class JobTrackingScreen extends JPanel {
             );
 
             if (!Double.isFinite(price) || price <= 0) {
-                JOptionPane.showMessageDialog(
+                sal7ly.ui.components.AppDialog.showMessageDialog(
                         this,
                         "سعر القطعة يجب أن يكون أكبر من صفر."
                 );
@@ -475,7 +475,7 @@ public class JobTrackingScreen extends JPanel {
             }
 
             if (quantity <= 0) {
-                JOptionPane.showMessageDialog(
+                sal7ly.ui.components.AppDialog.showMessageDialog(
                         this,
                         "الكمية يجب أن تكون أكبر من صفر."
                 );
@@ -494,7 +494,7 @@ public class JobTrackingScreen extends JPanel {
                     part -> {
                         setButtonsEnabled(true);
 
-                        JOptionPane.showMessageDialog(
+                        sal7ly.ui.components.AppDialog.showMessageDialog(
                                 this,
                                 "تم إرسال قطعة الغيار للعميل للموافقة."
                         );
@@ -509,7 +509,7 @@ public class JobTrackingScreen extends JPanel {
 
         } catch (NumberFormatException ex) {
 
-            JOptionPane.showMessageDialog(
+            sal7ly.ui.components.AppDialog.showMessageDialog(
                     this,
                     "أدخل أرقام صحيحة للسعر والكمية."
             );

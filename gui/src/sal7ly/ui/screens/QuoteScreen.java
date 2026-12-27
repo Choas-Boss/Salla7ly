@@ -201,7 +201,7 @@ public class QuoteScreen extends JPanel {
     }
 
     private void submit() {
-        JOptionPane.showMessageDialog(this,
+        sal7ly.ui.components.AppDialog.showMessageDialog(this,
                 "إرسال عروض الأسعار غير متاح حاليًا؛ Swagger لا يحتوي على endpoint لإنشاء العرض أو قبوله. "
                         + "لم يتم إرسال أي بيانات.",
                 "Offers API غير متاح", JOptionPane.INFORMATION_MESSAGE);

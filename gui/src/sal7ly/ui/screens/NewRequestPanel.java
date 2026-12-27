@@ -52,6 +52,7 @@ public class NewRequestPanel extends JPanel {
     private long categoryId = -1;
     private String category = "", urgency = "عادي";
     private boolean loadingServices;
+    private int hazardIndex = 0;
     private int step = 0;
     private JButton next, back;
 
@@ -129,7 +130,7 @@ public class NewRequestPanel extends JPanel {
         int height = switch (step) {
             case 0 -> categories.isEmpty() ? 240 : Math.max(240, 25 + categoryRows * 101 + 62);
             case 1, 2 -> 300;
-            case 3 -> 140;
+            case 3 -> 230;
             case 4 -> 320;
             default -> 280;
         };
@@ -138,7 +139,7 @@ public class NewRequestPanel extends JPanel {
             case 0 -> categories(card);
             case 1 -> description(card);
             case 2 -> address(card);
-            case 3 -> urgencies(card);
+            case 3 -> { urgencies(card); hazardPicker(card); }
             default -> review(card);
         }
         place(this, card, 300, 264, 840, height);
@@ -249,7 +250,7 @@ public class NewRequestPanel extends JPanel {
                     services = result == null ? List.of() : result;
                 } catch (Exception ex) {
                     services = List.of();
-                    JOptionPane.showMessageDialog(NewRequestPanel.this,
+                    sal7ly.ui.components.AppDialog.showMessageDialog(NewRequestPanel.this,
                             "تعذر تحميل خدمات القسم: " + ex.getMessage(),
                             "خطأ في تحميل الخدمات", JOptionPane.ERROR_MESSAGE);
                 }
@@ -262,7 +263,7 @@ public class NewRequestPanel extends JPanel {
     private void showSelectedServiceDetails() {
         if (selectedService == null) return;
         if (catalogActions == null) {
-            JOptionPane.showMessageDialog(this, serviceLabel(selectedService));
+            sal7ly.ui.components.AppDialog.showMessageDialog(this, serviceLabel(selectedService));
             return;
         }
         int serviceId = selectedService.id();
@@ -276,10 +277,10 @@ public class NewRequestPanel extends JPanel {
                     if (details == null) details = selectedService;
                     String message = serviceLabel(details)
                             + "\n" + (details.description() == null ? "" : details.description());
-                    JOptionPane.showMessageDialog(NewRequestPanel.this, message,
+                    sal7ly.ui.components.AppDialog.showMessageDialog(NewRequestPanel.this, message,
                             "تفاصيل الخدمة", JOptionPane.INFORMATION_MESSAGE);
                 } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(NewRequestPanel.this, ex.getMessage(),
+                    sal7ly.ui.components.AppDialog.showMessageDialog(NewRequestPanel.this, ex.getMessage(),
                             "تعذر تحميل تفاصيل الخدمة", JOptionPane.ERROR_MESSAGE);
                 }
             }
@@ -307,10 +308,22 @@ public class NewRequestPanel extends JPanel {
             String name = URGENCIES[i];
             Tile tile = new Tile(name, null, i == 2 ? Theme.EMERGENCY : Theme.NAVY);
             tile.setSelected(name.equals(urgency));
-            tile.addActionListener(e -> urgency = name);
+            tile.addActionListener(e -> { urgency = name; render(); });
             group.add(tile);
             place(card, tile, 25 + (2 - i) * 268, 25, 254, 90);
         }
+    }
+
+    private void hazardPicker(JPanel card) {
+        if (!"\u0637\u0648\u0627\u0631\u0626".equals(urgency)) return;
+        text(card, "\u0646\u0648\u0639 \u0627\u0644\u062e\u0637\u0631", Theme.medium(14), Theme.EMERGENCY,
+                JLabel.RIGHT, 25, 130, 790, 24);
+        JComboBox<String> box = new JComboBox<>(new String[]{"\u062a\u0633\u0631\u064a\u0628 \u063a\u0627\u0632",
+                "\u062e\u0637\u0631 \u0643\u0647\u0631\u0628\u0627\u0626\u064a", "\u062a\u0633\u0631\u064a\u0628 \u0645\u064a\u0627\u0647"});
+        box.setFont(Theme.regular(14));
+        box.setSelectedIndex(hazardIndex);
+        box.addActionListener(e -> hazardIndex = box.getSelectedIndex());
+        place(card, box, 25, 160, 790, 40);
     }
 
     private void description(JPanel card) {
@@ -412,7 +425,7 @@ public class NewRequestPanel extends JPanel {
         if (step == 1 && description.getText().isBlank()) error = "من فضلك اكتب وصف المشكلة";
         if (step == 2 && (address.getText().isBlank() || building.getText().isBlank())) error = "\u0627\u0643\u062a\u0628 \u0627\u0644\u0634\u0627\u0631\u0639 \u0648\u0631\u0642\u0645 \u0627\u0644\u0639\u0645\u0627\u0631\u0629"; if (false) error = "من فضلك اكتب العنوان";
         if (error != null) {
-            JOptionPane.showMessageDialog(this, error);
+            sal7ly.ui.components.AppDialog.showMessageDialog(this, error);
         } else if (step < 4) {
             step++;
             render();
@@ -423,19 +436,19 @@ public class NewRequestPanel extends JPanel {
 
     private void publish() {
         if (requestActions == null) {
-            JOptionPane.showMessageDialog(this,
+            sal7ly.ui.components.AppDialog.showMessageDialog(this,
                     "عملية إنشاء الطلب غير موصّلة في هذه النسخة.",
                     "غير متاح", JOptionPane.WARNING_MESSAGE);
             return;
         }
         if (cityId == null || cityId <= 0) {
-            JOptionPane.showMessageDialog(this,
+            sal7ly.ui.components.AppDialog.showMessageDialog(this,
                     "لا يمكن إرسال الطلب قبل ضبط City ID. شغّل التطبيق مع الخاصية -Dsal7ly.cityId=<id>.",
                     "بيانات المدينة مطلوبة", JOptionPane.WARNING_MESSAGE);
             return;
         }
         if (categoryId <= 0) {
-            JOptionPane.showMessageDialog(this, "اختار قسم الصيانة أولًا.");
+            sal7ly.ui.components.AppDialog.showMessageDialog(this, "اختار قسم الصيانة أولًا.");
             return;
         }
 
@@ -447,7 +460,7 @@ public class NewRequestPanel extends JPanel {
                 categoryId,
                 description.getText().trim(),
                 "طوارئ".equals(urgency),
-                null,
+                "\u0637\u0648\u0627\u0631\u0626".equals(urgency) ? Integer.valueOf(hazardIndex + 1) : null,
                 requestAddress
         );
 
@@ -471,7 +484,7 @@ public class NewRequestPanel extends JPanel {
                     next.setEnabled(true);
                     back.setEnabled(true);
                     Throwable cause = ex.getCause() == null ? ex : ex.getCause();
-                    JOptionPane.showMessageDialog(NewRequestPanel.this,
+                    sal7ly.ui.components.AppDialog.showMessageDialog(NewRequestPanel.this,
                             cause.getMessage() == null ? "تعذر إرسال الطلب." : cause.getMessage(),
                             "فشل إرسال الطلب", JOptionPane.ERROR_MESSAGE);
                 }

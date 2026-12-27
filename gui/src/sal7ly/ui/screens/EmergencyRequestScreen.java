@@ -58,7 +58,7 @@ public class EmergencyRequestScreen extends JPanel {
             int index = category.getSelectedIndex();
             if (index < 0 || description.getText().isBlank() || street.getText().isBlank()
                     || building.getText().isBlank()) {
-                JOptionPane.showMessageDialog(this, "\u0627\u0645\u0644\u0623 \u0643\u0644 \u0627\u0644\u062e\u0627\u0646\u0627\u062a");
+                sal7ly.ui.components.AppDialog.showMessageDialog(this, "\u0627\u0645\u0644\u0623 \u0643\u0644 \u0627\u0644\u062e\u0627\u0646\u0627\u062a");
                 return;
             }
             submit.setEnabled(false);

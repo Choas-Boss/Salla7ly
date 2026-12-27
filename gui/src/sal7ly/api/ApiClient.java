@@ -664,4 +664,14 @@ public class ApiClient {
     private static String encode(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
+
+    public record AccountInfo(String fullName, String email) {}
+
+    public AccountInfo getAccount() {
+        return request("GET", "/api/account/me", null, AccountInfo.class);
+    }
+
+    public AccountInfo updateAccount(AccountInfo body) {
+        return request("PUT", "/api/account/me", body, AccountInfo.class);
+    }
 }

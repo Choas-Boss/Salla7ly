@@ -124,7 +124,7 @@ public class UsersPanel extends JPanel {
     private void setStatus(String newStatus) {
         int selectedRow = table.getSelectedRow();
         if (selectedRow < 0) {
-            JOptionPane.showMessageDialog(this, "Select a user first.");
+            sal7ly.ui.components.AppDialog.showMessageDialog(this, "Select a user first.");
             return;
         }
 
@@ -132,7 +132,7 @@ public class UsersPanel extends JPanel {
         if (modelRow < 0 || modelRow >= items.size()) return;
         AdminUser user = items.get(modelRow);
 
-        int answer = JOptionPane.showConfirmDialog(this,
+        int answer = sal7ly.ui.components.AppDialog.showConfirmDialog(this,
                 newStatus + " the account for " + user.fullName() + "?",
                 "Confirm account change", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
         if (answer != JOptionPane.YES_OPTION) return;
