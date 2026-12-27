@@ -584,6 +584,31 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
         }.execute();
     }
 
+    private void loadEmergencies() {
+        new SwingWorker<PagedResult<OpenRequestFeedItemDto>, Void>() {
+            @Override protected PagedResult<OpenRequestFeedItemDto> doInBackground() {
+                return api.getTechnicianFeed(null, null, true, 1, 50);
+            }
+            @Override protected void done() {
+                try {
+                    PagedResult<OpenRequestFeedItemDto> result = get();
+                    List<OpenRequestFeedItemDto> items = result == null || result.items() == null
+                            ? List.of() : result.items();
+                    show(new EmergencyRequestsScreen(items, new EmergencyRequestsScreen.Actions() {
+                        @Override public void sendOffer(String title) { showUnsupportedOffers(); }
+                        @Override public void openRequest(String title) { }
+                        @Override public void openRequest(OpenRequestFeedItemDto r) { dashboardActions().openRequest(r); }
+                        @Override public void back() { loadDashboard(); }
+                    }), "emergency", false);
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex),
+                            "\u062a\u0639\u0630\u0631 \u062a\u062d\u0645\u064a\u0644 \u0637\u0644\u0628\u0627\u062a \u0627\u0644\u0637\u0648\u0627\u0631\u0626",
+                            JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
+    }
+
     private DashboardScreen.Actions dashboardActions() {
 
         return new DashboardScreen.Actions() {
@@ -1189,6 +1214,8 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
         switch (section) {
 
             case "incoming", "home" -> loadDashboard();
+
+            case "emergency" -> loadEmergencies();
 
             case "account" -> showProfile();
 

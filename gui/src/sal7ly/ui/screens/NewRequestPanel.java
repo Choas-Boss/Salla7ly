@@ -42,7 +42,7 @@ public class NewRequestPanel extends JPanel {
     private final TopNav.Listener router;
     private final List<File> photos = new ArrayList<>();
     private final JTextArea description = new JTextArea();
-    private final JTextField address = new JTextField();
+    private final JTextField address = new JTextField(); private final JTextField building = new JTextField(); private final JTextField floor = new JTextField();
     private final List<CategoryDto> categories;
     private final CatalogActions catalogActions;
     private final Long cityId;
@@ -94,7 +94,7 @@ public class NewRequestPanel extends JPanel {
         address.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         address.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Theme.LINE),
                 BorderFactory.createEmptyBorder(0, Theme.px(12), 0, Theme.px(12))));
-        if (initialCategoryId != null) {
+        for (JTextField extra : new JTextField[]{building, floor}) { extra.setFont(address.getFont()); extra.setBorder(address.getBorder()); extra.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT); } if (initialCategoryId != null) {
             for (CategoryDto item : this.categories) {
                 if (item.id() == initialCategoryId) {
                     categoryId = item.id();
@@ -331,10 +331,14 @@ public class NewRequestPanel extends JPanel {
 
     private void address(JPanel card) {
         RoundPanel map = new RoundPanel(Theme.CHIP, Theme.R_CTRL);
-        text(map, "اسحب الدبوس لتحديد موقعك", Theme.medium(14), Theme.NAVY, JLabel.CENTER, 0, 0, 790, 170);
-        place(card, map, 25, 25, 790, 170);
-        text(card, "العنوان بالتفصيل", Theme.medium(14), Theme.INK, JLabel.RIGHT, 25, 207, 790, 24);
-        place(card, address, 25, 235, 790, 44);
+        text(map, "\u0627\u0633\u062d\u0628 \u0627\u0644\u062f\u0628\u0648\u0633 \u0644\u062a\u062d\u062f\u064a\u062f \u0645\u0648\u0642\u0639\u0643", Theme.medium(14), Theme.NAVY, JLabel.CENTER, 0, 0, 790, 110);
+        place(card, map, 25, 20, 790, 110);
+        text(card, "\u0627\u0644\u0634\u0627\u0631\u0639", Theme.medium(14), Theme.INK, JLabel.RIGHT, 25, 140, 790, 24);
+        place(card, address, 25, 166, 790, 40);
+        text(card, "\u0631\u0642\u0645 \u0627\u0644\u0639\u0645\u0627\u0631\u0629", Theme.medium(14), Theme.INK, JLabel.RIGHT, 420, 214, 395, 24);
+        place(card, building, 420, 240, 395, 40);
+        text(card, "\u0627\u0644\u062f\u0648\u0631 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)", Theme.medium(14), Theme.INK, JLabel.RIGHT, 25, 214, 380, 24);
+        place(card, floor, 25, 240, 380, 40);
     }
 
     private void review(JPanel card) {
@@ -345,7 +349,7 @@ public class NewRequestPanel extends JPanel {
         String[][] rows = {{"القسم", category.isBlank() ? "غير محدد" : category},
                 {"الخدمة", serviceName},
                 {"الاستعجال", urgency},
-                {"العنوان", address.getText()},
+                {"العنوان", address.getText() + "\u060c \u0639\u0645\u0627\u0631\u0629 " + building.getText() + (floor.getText().isBlank() ? "" : "\u060c \u0627\u0644\u062f\u0648\u0631 " + floor.getText())},
                 {"الوصف", description.getText()},
                 {"الصور", photoSummary}};
         for (int i = 0; i < rows.length; i++) {
@@ -406,7 +410,7 @@ public class NewRequestPanel extends JPanel {
         String error = null;
         if (step == 0 && categoryId <= 0) error = "من فضلك اختار قسم الصيانة";
         if (step == 1 && description.getText().isBlank()) error = "من فضلك اكتب وصف المشكلة";
-        if (step == 2 && address.getText().isBlank()) error = "من فضلك اكتب العنوان";
+        if (step == 2 && (address.getText().isBlank() || building.getText().isBlank())) error = "\u0627\u0643\u062a\u0628 \u0627\u0644\u0634\u0627\u0631\u0639 \u0648\u0631\u0642\u0645 \u0627\u0644\u0639\u0645\u0627\u0631\u0629"; if (false) error = "من فضلك اكتب العنوان";
         if (error != null) {
             JOptionPane.showMessageDialog(this, error);
         } else if (step < 4) {
@@ -437,7 +441,7 @@ public class NewRequestPanel extends JPanel {
 
         String street = address.getText().trim();
         RequestAddressDto requestAddress = new RequestAddressDto(
-                street, null, null, null, null, null);
+                street, building.getText().trim(), floor.getText().isBlank() ? null : floor.getText().trim(), null, null, null);
         CreateRepairRequestDto body = new CreateRepairRequestDto(
                 cityId,
                 categoryId,
