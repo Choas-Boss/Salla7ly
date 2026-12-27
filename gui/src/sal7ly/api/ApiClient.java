@@ -82,6 +82,10 @@ public class ApiClient
             throw new ApiException("Cannot reach server: " + e.getMessage(), 0);
         }
         catch (InterruptedException e)
+
+
+
+        
         {
             Thread.currentThread().interrupt();
             throw new ApiException("Request interrupted", 0);
