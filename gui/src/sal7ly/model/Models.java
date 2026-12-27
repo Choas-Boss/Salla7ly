@@ -96,6 +96,13 @@ public final class Models {
 
     // ---------------- Catalog ----------------
 
+    public record CategoryDto(
+            long id,
+            String slug,
+            String nameEn,
+            String nameAr,
+            boolean requiresLicense
+    ) {}
     public record ServiceDto(
             int id,
             long categoryId,
