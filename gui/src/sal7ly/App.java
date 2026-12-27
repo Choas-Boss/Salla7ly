@@ -845,12 +845,12 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
                     get();
 
-                    sal7ly.ui.components.AppDialog.showMessageDialog(
-                            frame,
-                            "تم حفظ الملف الشخصي والتغطية."
-                    );
+                    show(new sal7ly.ui.screens.ProfileSavedScreen(
+                            () -> showProfile(),
+                            () -> loadDashboard()
+                    ), "account", false);
 
-                    showProfile();
+                 //   showProfile();
 
                 } catch (Exception ex) {
 
