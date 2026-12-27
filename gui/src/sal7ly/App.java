@@ -174,6 +174,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
     // ---------------- Authentication screens ----------------
 
     private void showLogin() {
+        TopNav.sessionName = null;
         show(
                 new AuthScreen(
                         AuthScreen.Mode.LOGIN,
@@ -319,6 +320,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
         }
 
         technicianId = auth.user().id();
+        TopNav.sessionName = auth.user().fullName();
 
         loadDashboard();
     }

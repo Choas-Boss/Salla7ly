@@ -48,6 +48,22 @@ public class TopNav extends JPanel {
             {"account", "\u062d\u0633\u0627\u0628\u064a", "588", "78"},
     };
 
+    public static String sessionName;
+
+    private static String shownUser() {
+        if (sessionName != null) return sessionName;
+        return clientMode ? "\u0632\u0627\u0626\u0631" : State.I.name;
+    }
+
+    private static String cityName() {
+        Long id = Long.getLong("sal7ly.cityId");
+        if (id == null) return "-";
+        if (id == 1) return "\u0627\u0644\u0642\u0627\u0647\u0631\u0629";
+        if (id == 2) return "\u0627\u0644\u062c\u064a\u0632\u0629";
+        if (id == 3) return "\u0627\u0644\u0625\u0633\u0643\u0646\u062f\u0631\u064a\u0629";
+        return "-";
+    }
+
     private final String active;
     private final Listener listener;
     private final Runnable onBell;
@@ -86,7 +102,7 @@ public class TopNav extends JPanel {
 
         // signed-in technician: one name, from the one place the app keeps it
         userChip = new RoundPanel(null, Theme.LINE, Theme.R_CTRL);
-        userName = new JLabel(State.I.name);
+        userName = new JLabel(shownUser());
         userName.setFont(Theme.medium(12));
         userName.setForeground(Theme.INK);
         userName.setHorizontalAlignment(JLabel.CENTER);
@@ -94,7 +110,7 @@ public class TopNav extends JPanel {
         add(userChip);
 
         // bell + unread count
-        bell = new BellButton(State.I.unread());
+        bell = new BellButton(clientMode || sessionName != null ? 0 : State.I.unread());
         bell.addActionListener(e -> {
             if (onBell != null) {
                 onBell.run();
@@ -104,7 +120,7 @@ public class TopNav extends JPanel {
 
         if (onboarding) {
             cityChip = new RoundPanel(Theme.PAGE, Theme.LINE, 14);
-            JLabel cityLabel = new JLabel(State.I.city);
+            JLabel cityLabel = new JLabel(clientMode ? cityName() : State.I.city);
             cityLabel.setFont(Theme.medium(12));
             cityLabel.setForeground(Theme.INK);
             cityLabel.setHorizontalAlignment(JLabel.CENTER);
@@ -142,7 +158,7 @@ public class TopNav extends JPanel {
     }
 
     /** The name the bar is showing right now: the saved one, or what is being typed. */
-    private String displayName = State.I.name;
+    private String displayName = shownUser();
 
     /** Shows a name that has not been saved yet, so the bar keeps up with the field. */
     public void previewName(String name) {
