@@ -13,8 +13,6 @@ public final class Models {
 
     // ---------------- Authentication ----------------
 
-    // Kept as UserInfo (rather than UserInfoDto) for compatibility
-    // with the existing AdminFrame and other GUI classes.
     public record UserInfo(
             long id,
             String fullName,
@@ -63,7 +61,6 @@ public final class Models {
             String newPassword
     ) {}
 
-
     // ---------------- Generic paging ----------------
 
     public record PagedResult<T>(
@@ -73,10 +70,8 @@ public final class Models {
             int pageSize
     ) {}
 
-
     // ---------------- Admin ----------------
 
-    // Kept with the names already used by AdminApi and the Admin screens.
     public record DocumentQueueItem(
             long id,
             long technicianId,
@@ -123,14 +118,33 @@ public final class Models {
             String rejectionReason
     ) {}
 
-    // Used by both SetAccountStatusDto and SetVerificationStatusDto.
     public record StatusBody(
             String status,
             String reason
     ) {}
 
-
     // ---------------- Catalog ----------------
+
+    public record CityDto(
+            long id,
+            String nameEn,
+            String nameAr,
+            Double latitude,
+            Double longitude
+    ) {
+        @Override
+        public String toString() {
+            if (nameAr != null && !nameAr.isBlank()) {
+                return nameAr;
+            }
+
+            if (nameEn != null && !nameEn.isBlank()) {
+                return nameEn;
+            }
+
+            return "مدينة " + id;
+        }
+    }
 
     public record CategoryDto(
             long id,
@@ -147,7 +161,6 @@ public final class Models {
             String description,
             Double startingPrice
     ) {}
-
 
     // ---------------- Client requests ----------------
 
@@ -207,7 +220,6 @@ public final class Models {
             String reason
     ) {}
 
-
     // ---------------- Emergency ----------------
 
     public record CreateEmergencyRequest(
@@ -235,7 +247,6 @@ public final class Models {
             int estimatedArrivalMinutes
     ) {}
 
-
     // ---------------- Reviews ----------------
 
     public record CreateReviewRequest(
@@ -251,7 +262,6 @@ public final class Models {
             String comment,
             String createdAt
     ) {}
-
 
     // ---------------- Technician ----------------
 
@@ -277,7 +287,6 @@ public final class Models {
             boolean isEmergency,
             String createdAt
     ) {}
-
 
     // ---------------- Jobs and parts ----------------
 

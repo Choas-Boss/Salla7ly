@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Contracts.Requests;
 using FixItForMe.Business.Interfaces;
 using FixItForMe.Contracts.Common;
+using FixItForMe.Contracts.Technicians;
 
 namespace FixItForMe.Api.Controllers;
 
