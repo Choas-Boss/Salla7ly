@@ -2,6 +2,7 @@ using FixItForMe.Api.Auth;
 using FixItForMe.Contracts.Common;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using FixItForMe.Business.Interfaces;
 
 namespace FixItForMe.Api.Controllers;
 
