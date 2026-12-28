@@ -20,6 +20,7 @@ import sal7ly.ui.screens.JobsHubScreen;
 import sal7ly.ui.screens.EarningsScreen;
 import sal7ly.ui.screens.PortfolioScreen;
 import sal7ly.ui.screens.ReviewScreen;
+import sal7ly.ui.screens.TechnicianReviewsScreen;
 import sal7ly.ui.screens.VerificationStatusScreen;
 import sal7ly.ui.screens.VerificationApprovedScreen;
 import sal7ly.ui.screens.ProfileScreen;
@@ -635,11 +636,12 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
         }.execute();
     }
+
     private void showQuote(OpenRequestFeedItemDto request) {
         show(new sal7ly.ui.screens.QuoteScreen(request, new sal7ly.ui.screens.QuoteScreen.Actions() {
             @Override public void cancel() { loadDashboard(); }
 
-             public void send(long id, double price, int minutes, String note) {
+            public void send(long id, double price, int minutes, String note) {
                 new SwingWorker<Object, Void>() {
                     @Override protected Object doInBackground() {
                         return api.request("POST", "/api/offers", java.util.Map.of(
@@ -737,6 +739,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
         Launcher.showChooser();
         frame.dispose();
     }
+
     private void showProfile() {
 
         new SwingWorker<TechnicianProfile, Void>() {
@@ -827,9 +830,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
     }
 
     private void showTechnicianReviews() {
-
         new SwingWorker<PagedResult<ReviewDto>, Void>() {
-
             @Override
             protected PagedResult<ReviewDto> doInBackground() {
                 return api.getTechnicianReviews(
@@ -841,55 +842,20 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
             @Override
             protected void done() {
-
                 try {
-
                     PagedResult<ReviewDto> result = get();
-
-                    StringBuilder message = new StringBuilder();
-
-                    if (result == null
-                            || result.items() == null
-                            || result.items().isEmpty()) {
-
-                        message.append("لا توجد تقييمات حتى الآن.");
-
-                    } else {
-
-                        for (ReviewDto review : result.items()) {
-
-                            message.append("★ ")
-                                    .append(review.rating())
-                                    .append(" / 5")
-                                    .append("\n")
-                                    .append(review.comment() == null
-                                            ? ""
-                                            : review.comment())
-                                    .append("\n")
-                                    .append(review.createdAt())
-                                    .append("\n\n");
-                        }
-                    }
-
-                    JTextArea area = new JTextArea(
-                            message.toString(),
-                            14,
-                            42
+                    List<ReviewDto> items = result == null || result.items() == null
+                            ? List.of()
+                            : result.items();
+                    show(
+                            new TechnicianReviewsScreen(
+                                    items,
+                                    App.this::showTechnicianReviews
+                            ),
+                            "reviews",
+                            false
                     );
-
-                    area.setEditable(false);
-                    area.setLineWrap(true);
-                    area.setWrapStyleWord(true);
-
-                    sal7ly.ui.components.AppDialog.showMessageDialog(
-                            frame,
-                            new javax.swing.JScrollPane(area),
-                            "تقييمات الفني",
-                            JOptionPane.INFORMATION_MESSAGE
-                    );
-
                 } catch (Exception ex) {
-
                     sal7ly.ui.components.AppDialog.showMessageDialog(
                             frame,
                             ErrorHandler.messageOf(ex),
@@ -898,7 +864,6 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
                     );
                 }
             }
-
         }.execute();
     }
 
@@ -940,7 +905,6 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
                     TechnicianProfile updated = get();
                     syncState(updated);
-
 
                     showCoverage();
 
@@ -1468,8 +1432,8 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
                             } else if ("InProgress".equalsIgnoreCase(job.status()) || "Accepted".equalsIgnoreCase(job.status())) {
                                 pendingEarned = pendingEarned.add(cost);
                                 ledger.add(new String[]{
-                                        safe(job.title()) + " \u00b7 " + safe(job.clientName()),
-                                        jobStateArabic(job.status()) + " \u00b7 \u0637\u0644\u0628 #" + job.requestId(),
+                                        safe(job.title()) + " \u06b7 " + safe(job.clientName()),
+                                        jobStateArabic(job.status()) + " \u06b7 \u0637\u0644\u0628 #" + job.requestId(),
                                         formatMoney(cost),
                                         "false"
                                 });
@@ -1537,6 +1501,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
             return false;
         }
     }
+
     private void askForJobId() {
 
         String value = JOptionPane.showInputDialog(
@@ -1567,7 +1532,6 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
     /**
      * Opens the job tracking screen.
-     *
      * App.compose() supplies the shared TopNav and Footer.
      * JobTrackingScreen only renders its own content.
      */
@@ -1793,6 +1757,8 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
             case "account" -> showProfile();
 
+            case "reviews" -> showTechnicianReviews();
+
             case "jobs" -> showJobsHub();
 
             case "offers" -> showOffers();
@@ -1897,6 +1863,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
             default -> status;
         };
     }
+
     private void showUnsupportedOffers() {
 
         sal7ly.ui.components.AppDialog.showMessageDialog(
