@@ -21,6 +21,7 @@ import sal7ly.model.Models.ResetPasswordRequest;
 import sal7ly.model.Models.VerifyOtpRequest;
 
 import sal7ly.ui.Theme;
+import sal7ly.ui.components.Logo;
 import sal7ly.ui.screens.AuthScreen;
 import sal7ly.ui.screens.LandingScreen;
 import sal7ly.ui.screens.NewRequestPanel;
@@ -103,6 +104,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
 
     public ClientApp() {
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        frame.setIconImages(Logo.appIcons());
         frame.setMinimumSize(new Dimension(700, 520));
 
         cards.setBackground(Theme.PAGE);
@@ -142,6 +144,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
     ) {
         factory = screen;
         onLanding = false;
+        onChooser = false;
         section = activeSection;
 
         render();
@@ -182,6 +185,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
      * Rebuilds the current screen at the scale that fits the window.
      */
     private void refit() {
+        if (onChooser) return;
         Dimension d = cards.getSize();
 
         if (d.width < 100 || d.height < 100) {
@@ -221,6 +225,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
 
     public void goLanding() {
         onLanding = true;
+        onChooser = false;
         landingRatio = 0;
 
         renderLanding();
@@ -770,6 +775,10 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
     // Authentication navigation
     // ============================================================
 
+    public void goRoleChooser() {
+        showChooser(this::goLogin, this::openTechApp, this::openAdminApp);
+    }
+
     public void goLogin() {
         show(
                 () -> new AuthScreen(
@@ -782,7 +791,27 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
     }
 
     public void goAccountType() {
-        show(() -> new TypeScreen(this));
+        showChooser(() -> chooseRole("Client"), () -> chooseRole("Technician"), this::openAdminApp);
+    }
+
+    private void showChooser(Runnable onClient, Runnable onTech, Runnable onAdmin) {
+        factory = () -> Launcher.buildChooserPanel(onClient, onTech, onAdmin, this::goLanding);
+        onLanding = false;
+        onChooser = true;
+        section = "account";
+        render();
+    }
+
+    private void openTechApp() {
+        sal7ly.ui.components.TopNav.clientMode = false;
+        frame.dispose();
+        App.main(new String[0]);
+    }
+
+    private void openAdminApp() {
+        sal7ly.ui.components.TopNav.clientMode = false;
+        frame.dispose();
+        AdminApp.main(new String[0]);
     }
 
     public void goRecovery() {
