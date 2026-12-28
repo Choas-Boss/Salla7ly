@@ -945,7 +945,14 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
                                 safe(details.description()),
                                 street,
                                 building,
-                                ClientApp.this::loadRequests
+                                // boolean canConfirm
+                                ClientApp.this::loadRequests,
+                                ("Accepted".equalsIgnoreCase(details.status()) || "InProgress".equalsIgnoreCase(details.status()))
+                                        ? "\u0625\u062a\u0645\u0627\u0645 \u0627\u0644\u0634\u063a\u0644"
+                                        : ("Completed".equalsIgnoreCase(details.status()) ? "\u0642\u064a\u0651\u0645 \u0627\u0644\u0641\u0646\u064a" : null),
+                                ("Accepted".equalsIgnoreCase(details.status()) || "InProgress".equalsIgnoreCase(details.status()))
+                                        ? () -> openConfirmJob(request)
+                                        : ("Completed".equalsIgnoreCase(details.status()) ? () -> openReview(request) : null)
                         ), "orders");
                     } catch (Exception ex) {
                         sal7ly.ui.components.AppDialog.showMessageDialog(
@@ -1103,10 +1110,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
     private void showAcceptScreen(sal7ly.api.OfferDto offer, boolean accepted) {
         show(() -> new sal7ly.ui.screens.AcceptOfferScreen(offer, accepted,
                 () -> {
-                    if (accepted) {
-                        loadRequests();
-                        return;
-                    }
+                    if (accepted) { openConfirmJob(new RequestDto(offer.getRequestId(), "", "", "", "Assigned", false, 0, 0)); return; }
                     new SwingWorker<Object, Void>() {
                         @Override protected Object doInBackground() {
                             return api.request("POST", "/api/offers/" + offer.getId() + "/accept",
@@ -1220,6 +1224,54 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
     // Reviews
     // ============================================================
 
+    private void openConfirmJob(RequestDto request) {
+        new SwingWorker<Object[], Void>() {
+            @Override
+            protected Object[] doInBackground() {
+                var job = api.getJob(request.id);
+                double total = job.acceptedPrice() == null ? 0.0 : job.acceptedPrice();
+                try {
+                    var cost = api.getJobCostSummary(request.id);
+                    if (cost != null) total = cost.totalCost();
+                } catch (RuntimeException ignored) { }
+                return new Object[]{job, total};
+            }
+            @Override
+            protected void done() {
+                try {
+                    Object[] data = get();
+                    var job = (sal7ly.model.Models.JobDto) data[0];
+                    double total = (Double) data[1];
+                    boolean done = "Completed".equalsIgnoreCase(job.status());
+                    var sym = new java.text.DecimalFormatSymbols(java.util.Locale.US);
+                    String totalText = new java.text.DecimalFormat("#,##0.##", sym).format(total) + " \u062c.\u0645";
+                    show(() -> new sal7ly.ui.screens.ClientConfirmJobScreen(
+                        safe(job.title()).isBlank() ? request.title : job.title(),
+                        safe(job.technicianName()), totalText, done,
+                        btn -> {
+                            if (done) { openReview(request); return; }
+                            btn.setEnabled(false);
+                            new SwingWorker<sal7ly.model.Models.JobDto, Void>() {
+                                @Override protected sal7ly.model.Models.JobDto doInBackground() {
+                                    return api.confirmJobComplete(request.id);
+                                }
+                                @Override protected void done() {
+                                    try { get(); openReview(request); }
+                                    catch (Exception ex) {
+                                        btn.setEnabled(true);
+                                        sal7ly.ui.components.AppDialog.showMessageDialog(frame, ErrorHandler.messageOf(ex),
+                                            "\u062a\u0639\u0630\u0631 \u062a\u0623\u0643\u064a\u062f \u0625\u062a\u0645\u0627\u0645 \u0627\u0644\u0634\u063a\u0644", JOptionPane.ERROR_MESSAGE);
+                                    }
+                                }
+                            }.execute();
+                        }, ClientApp.this::loadRequests), "orders");
+                } catch (Exception ex) {
+                    sal7ly.ui.components.AppDialog.showMessageDialog(frame, ErrorHandler.messageOf(ex),
+                        "\u062a\u0639\u0630\u0631 \u062a\u062d\u0645\u064a\u0644 \u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0634\u063a\u0644", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
+    }
     private void openReview(RequestDto request) {
         ReviewScreen.Actions actions = new ReviewScreen.Actions() {
             @Override

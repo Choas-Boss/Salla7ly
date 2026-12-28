@@ -12,6 +12,10 @@ public class ClientRequestDetailsScreen extends JPanel {
 
     public ClientRequestDetailsScreen(long id, String status, String description,
                                       String street, String building, Runnable back) {
+        this(id, status, description, street, building, back, null, null);
+    }
+
+    public ClientRequestDetailsScreen(long id, String status, String description, String street, String building, Runnable back, String actionLabel, Runnable onAction) {
         setLayout(null);
         setOpaque(false);
 
@@ -42,6 +46,11 @@ public class ClientRequestDetailsScreen extends JPanel {
                 FlatButton.Variant.PRIMARY, Theme.R_CTRL, 15);
         button.addActionListener(e -> back.run());
         place(this, button, 924, 615, 180, 50);
+        if (actionLabel != null && onAction != null) {
+            JButton ab = new FlatButton(actionLabel, FlatButton.Variant.PRIMARY, Theme.R_CTRL, 15);
+            ab.addActionListener(e -> onAction.run());
+            place(this, ab, 336, 615, 220, 50);
+        }
     }
 
     private static void row(JComponent card, int y, String name, String value) {

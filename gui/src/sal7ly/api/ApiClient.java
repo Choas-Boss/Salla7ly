@@ -541,6 +541,10 @@ public class ApiClient {
         return request("POST", "/api/jobs/" + requestId + "/complete", null, JobDto.class);
     }
 
+    public JobDto confirmJobComplete(long requestId) {
+        return request("POST", "/api/jobs/" + requestId + "/confirm-complete", null, JobDto.class);
+    }
+
     public JobCostSummaryDto getJobCostSummary(long requestId) {
         return request("GET", "/api/jobs/" + requestId + "/cost-summary",
                 null, JobCostSummaryDto.class);

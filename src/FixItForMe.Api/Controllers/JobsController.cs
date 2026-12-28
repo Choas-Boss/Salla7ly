@@ -49,6 +49,10 @@ public class JobsController(
     public async Task<ActionResult<JobDto>> Complete(long requestId) =>
         Ok(await jobService.CompleteAsync(requestId, currentUser.RequiredUserId));
 
+    [HttpPost("{requestId:long}/confirm-complete")]
+    [Authorize(Policy = AuthorizationPolicies.ClientOnly)]
+    public async Task<ActionResult<JobDto>> ConfirmComplete(long requestId) =>
+        Ok(await jobService.ConfirmCompleteAsync(requestId, currentUser.RequiredUserId));
     [HttpGet("{requestId:long}/cost-summary")]
     public async Task<ActionResult<JobCostSummaryDto>> CostSummary(long requestId) =>
         Ok(await jobPartService.GetCostSummaryAsync(requestId, currentUser.RequiredUserId));
