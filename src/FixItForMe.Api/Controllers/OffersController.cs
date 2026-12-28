@@ -34,6 +34,14 @@ public class OffersController(
         return Ok(await offerService.CreateAsync(dto, currentUser.RequiredUserId, ct));
     }
 
+    // Technician lists their own offers, newest first
+    [HttpGet("my")]
+    [Authorize(Policy = AuthorizationPolicies.TechnicianOnly)]
+    [ProducesResponseType<IReadOnlyList<OfferDto>>(200)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    public async Task<ActionResult<IReadOnlyList<OfferDto>>> MyOffers(CancellationToken ct = default)
+        => Ok(await offerService.GetForTechnicianAsync(currentUser.RequiredUserId, ct));
     // Technician takes their own offer back
     [HttpPost("{id:long}/withdraw")]
     [Authorize(Policy = AuthorizationPolicies.TechnicianOnly)]

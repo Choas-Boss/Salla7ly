@@ -183,6 +183,23 @@ public class OfferService(AppDbContext context, INotificationService notificatio
         }
     }
 
+    public async Task<IReadOnlyList<OfferDto>> GetForTechnicianAsync(
+        long technicianId, CancellationToken ct = default)
+    {
+        var rows = await context.Offers
+            .AsNoTracking()
+            .Where(o => o.TechnicianId == technicianId && o.Status != OfferStatus.Withdrawn)
+            .OrderByDescending(o => o.Id)
+            .Select(o => new { Offer = o, TechnicianName = o.Technician.FullName })
+            .ToListAsync(ct);
+
+        var ratings = await AverageRatingsAsync([technicianId], ct);
+        var rating = ratings.GetValueOrDefault(technicianId);
+
+        return rows
+            .Select(r => r.Offer.ToDto(r.TechnicianName, rating))
+            .ToList();
+    }
     private Task<string> TechnicianNameAsync(long technicianId, CancellationToken ct) =>
         context.Users
             .AsNoTracking()
