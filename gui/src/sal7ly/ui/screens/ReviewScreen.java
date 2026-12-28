@@ -37,7 +37,8 @@ public class ReviewScreen extends JPanel {
     private static final int CARD_X = 300;
     private static final int CARD_WIDTH = 840;
 
-    private static final Color STAR_COLOR = new Color(0x2E90FA);
+    private static final Color STAR_COLOR = new Color(0xF59E0B);
+    private static final Color STAR_EMPTY = new Color(0xD0D5DD);
 
     private JButton[] starButtons;
     private JTextArea commentArea;
@@ -316,9 +317,18 @@ public class ReviewScreen extends JPanel {
 
             final int rating = i + 1;
 
-            JButton star = new JButton("★");
-
-            star.setFont(Theme.bold(34));
+            JButton star = new JButton() {
+                @Override
+                protected void paintComponent(Graphics g) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    float r = Math.min(getWidth(), getHeight()) * 0.44f;
+                    g2.setColor(getForeground());
+                    g2.fill(starPath(getWidth() / 2f, getHeight() / 2f, r));
+                    g2.dispose();
+                }
+            };
+            star.setPreferredSize(new Dimension(Theme.px(46), Theme.px(46)));
             star.setFocusPainted(false);
             star.setBorderPainted(false);
             star.setContentAreaFilled(false);
@@ -474,8 +484,7 @@ public class ReviewScreen extends JPanel {
 
             starButtons[i].setForeground(
                     i < selectedRating
-                            ? STAR_COLOR
-                            : Theme.MUTED
+                            ? STAR_COLOR : STAR_EMPTY
             );
         }
     }
@@ -553,13 +562,23 @@ public class ReviewScreen extends JPanel {
                 JLabel.RIGHT
         ));
 
-        card.add(ScreenKit.label(
-                "التقييم: " + "★".repeat(Math.max(0, Math.min(5, rating))),
-                Theme.bold(20),
-                STAR_COLOR,
-                32, 176, 776, 30,
-                JLabel.CENTER
-        ));
+        final int sentCount = Math.max(0, Math.min(5, rating));
+        JComponent sentStars = new JComponent() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                float r = Theme.fx(14), step = Theme.fx(36);
+                float sx = (getWidth() - step * 4) / 2f, cy = getHeight() / 2f;
+                for (int i = 0; i < 5; i++) {
+                    g2.setColor(i < sentCount ? STAR_COLOR : STAR_EMPTY);
+                    g2.fill(starPath(sx + i * step, cy, r));
+                }
+                g2.dispose();
+            }
+        };
+        sentStars.setBounds(Theme.px(32), Theme.px(174), Theme.px(776), Theme.px(36));
+        card.add(sentStars);
 
         if (comment != null && !comment.isBlank()) {
 
