@@ -11,47 +11,50 @@ import sal7ly.ui.components.Tabs;
 
 import javax.swing.JLabel;
 import java.awt.Color;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * "شغلي — الشغلانات اللي اتقبلت" (added screen).
- *
- * The jobs the technician won: the ones running now, the ones booked for later,
- * and the ones already finished. Every row opens the job.
+ * "شغلي — الشغلانات اللي اتقبلت"
  */
 public class JobsScreen extends BaseScreen {
 
     public interface Actions {
         void openJob(String title);
 
+        default void openJobById(long requestId) { }
+
         void filter(int index);
 
         void openEarnings();
     }
 
-    /** service, client + address + time, amount, state */
-    static final String[][] JOBS = {
-            {"تركيب سخان غاز", "العميل: منى سعيد · منوف · النهاردة 5:00 م", "640 ج.م", "جاري"},
-            {"تغيير محبس الغسالة", "العميل: هشام فتحي · مدينة السادات · بكرة 11:00 ص", "195 ج.م", "جاي"},
-            {"صيانة طلمبة مياه", "العميل: سارة محمود · سرس الليان · 26 ديسمبر 2:00 م", "420 ج.م", "جاي"},
-            {"تسليك بالوعة الحمام", "العميل: أحمد عبد الله · مدينة السادات · 23 ديسمبر", "150 ج.م", "مكتمل"},
-            {"كشف تسريب في الحمام", "العميل: نهى رمضان · مدينة السادات · 22 ديسمبر", "120 ج.م", "مكتمل"},
-    };
+    /** Kept for compatibility with the UI self-test. */
+    static final String[][] JOBS = {};
 
     private final Actions actions;
+    private final List<String[]> rows;
     private Card list;
 
+    /** Compatibility constructor for the UI self-test. */
     public JobsScreen(Actions actions) {
+        this(List.of(), actions);
+    }
+
+    /** rows: each item is {requestId, title, meta, amount, stateArabic} */
+    public JobsScreen(List<String[]> rows, Actions actions) {
         this.actions = actions;
+        this.rows = rows == null ? new ArrayList<>() : rows;
 
-        breadcrumb("لوحة الفني", "شغلي");
-        heading("شغلي", "الشغلانات اللي اتقبلت عندك، وحالتها دلوقتي.");
+        breadcrumb("\u0644\u0648\u062d\u0629 \u0627\u0644\u0641\u0646\u064a", "\u0634\u063a\u0644\u064a");
+        heading("\u0634\u063a\u0644\u064a", "\u0627\u0644\u0634\u063a\u0644\u0627\u0646\u0627\u062a \u0627\u0644\u0644\u064a \u0627\u062a\u0642\u0628\u0644\u062a \u0639\u0646\u062f\u0643\u060c \u0648\u062d\u0627\u0644\u062a\u0647\u0627 \u062f\u0644\u0648\u0642\u062a\u064a.");
 
-        stat(0, "1", "شغل جاري", "مفتوح عند العميل", Theme.NAVY);
-        stat(1, "2", "شغل جاي", "متحدد له ميعاد", Theme.WARNING);
-        stat(2, "14", "مكتمل الشهر ده", "جاهز للتقييم", Theme.SUCCESS);
+        stat(0, String.valueOf(countState("\u062c\u0627\u0631\u064a")), "\u0634\u063a\u0644 \u062c\u0627\u0631\u064a", "\u0645\u0641\u062a\u0648\u062d \u0639\u0646\u062f \u0627\u0644\u0639\u0645\u064a\u0644", Theme.NAVY);
+        stat(1, String.valueOf(countState("\u062c\u0627\u064a")), "\u0634\u063a\u0644 \u062c\u0627\u064a", "\u0645\u062a\u062d\u062f\u062f \u0644\u0647 \u0645\u064a\u0639\u0627\u062f", Theme.WARNING);
+        stat(2, String.valueOf(countState("\u0645\u0643\u062a\u0645\u0644")), "\u0645\u0643\u062a\u0645\u0644", "\u0625\u062c\u0645\u0627\u0644\u064a \u0627\u0644\u0634\u063a\u0644 \u0627\u0644\u0644\u064a \u062e\u0644\u0635", Theme.SUCCESS);
 
-        FlatButton money = new FlatButton("الأرباح", FlatButton.Variant.SECONDARY, Theme.R_CTRL, 14);
-        money.setBounds(Theme.px(MARGIN + CONTENT_W - 150), Theme.px(380), Theme.px(150), Theme.px(38));
+        FlatButton money = new FlatButton("\u0627\u0644\u0623\u0631\u0628\u0627\u062d", FlatButton.Variant.SECONDARY, Theme.R_CTRL, 14);
+        money.setBounds(Theme.px(MARGIN), Theme.px(380), Theme.px(140), Theme.px(38));
         money.addActionListener(e -> {
             if (actions != null) {
                 actions.openEarnings();
@@ -59,16 +62,24 @@ public class JobsScreen extends BaseScreen {
         });
         add(money);
 
-        Tabs tabs = new Tabs(new String[]{"الكل", "الجارية", "الجاية", "المكتملة"}, 0, index -> {
+        Tabs tabs = new Tabs(new String[]{"\u0627\u0644\u0643\u0644", "\u0627\u0644\u062c\u0627\u0631\u064a\u0629", "\u0627\u0644\u062c\u0627\u064a\u0629", "\u0627\u0644\u0645\u0643\u062a\u0645\u0644\u0629"}, 0, index -> {
             if (this.actions != null) {
                 this.actions.filter(index);
             }
             rebuild(index);
         });
-        tabs.setBounds(Theme.px(MARGIN), Theme.px(380), Theme.px(CONTENT_W), Theme.px(38));
+        tabs.setBounds(Theme.px(MARGIN + 156), Theme.px(380), Theme.px(CONTENT_W - 156), Theme.px(38));
         add(tabs);
 
         rebuild(0);
+    }
+
+    private int countState(String state) {
+        int count = 0;
+        for (String[] row : rows) {
+            if (state.equals(row[4])) count++;
+        }
+        return count;
     }
 
     private void stat(int i, String value, String label, String note, Color accent) {
@@ -84,58 +95,76 @@ public class JobsScreen extends BaseScreen {
         }
         list = new Card();
         int y = 0;
-        for (String[] job : JOBS) {
-            if (!matches(filter, job[3])) {
+        for (String[] job : rows) {
+            if (!matches(filter, job[4])) {
                 continue;
             }
             addRow(job, y);
             y += 78;
         }
-        list.setBounds(Theme.px(MARGIN), Theme.px(440), Theme.px(CONTENT_W), Theme.px(Math.max(1, y) + 8));
+        if (y == 0) {
+            list.setBounds(Theme.px(MARGIN), Theme.px(440), Theme.px(CONTENT_W), Theme.px(96));
+            list.add(label(
+                    "\u0644\u0627 \u062a\u0648\u062c\u062f \u0634\u063a\u0644\u0627\u0646\u0627\u062a \u0641\u064a \u0647\u0630\u0627 \u0627\u0644\u0642\u0633\u0645 \u062d\u0627\u0644\u064a\u064b\u0627.",
+                    Theme.regular(15), Theme.MUTED, 20, 34, CONTENT_W - 40, 28, JLabel.CENTER
+            ));
+        } else {
+            list.setBounds(Theme.px(MARGIN), Theme.px(440), Theme.px(CONTENT_W), Theme.px(y + 8));
+        }
         add(list);
         revalidate();
         repaint();
     }
 
     private boolean matches(int filter, String state) {
-        switch (filter) {
-            case 1: return "جاري".equals(state);
-            case 2: return "جاي".equals(state);
-            case 3: return "مكتمل".equals(state);
-            default: return true;
-        }
+        return switch (filter) {
+            case 1 -> "\u062c\u0627\u0631\u064a".equals(state);
+            case 2 -> "\u062c\u0627\u064a".equals(state);
+            case 3 -> "\u0645\u0643\u062a\u0645\u0644".equals(state);
+            default -> true;
+        };
     }
 
     private void addRow(String[] job, int y) {
-        final String title = job[0];
-        ListRow row = new ListRow(title, job[1], null, Theme.MUTED, true);
+        final String title = job[1];
+        long parsedId = -1L;
+        try {
+            parsedId = Long.parseLong(job[0]);
+        } catch (NumberFormatException ignored) { }
+        final long jobId = parsedId;
+
+        Runnable openAction = () -> {
+            if (actions == null) return;
+            if (jobId > 0) actions.openJobById(jobId);
+            else actions.openJob(title);
+        };
+
+        ListRow row = new ListRow(title, job[2], null, Theme.MUTED, true);
         row.setBounds(0, Theme.px(y), Theme.px(CONTENT_W), Theme.px(78));
         row.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
         row.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override
             public void mouseClicked(java.awt.event.MouseEvent e) {
-                if (actions != null) {
-                    actions.openJob(title);
-                }
+                openAction.run();
             }
         });
         list.add(row);
 
         Color bg = Theme.CHIP, fg = Theme.NAVY;
-        if ("مكتمل".equals(job[3])) {
+        if ("\u0645\u0643\u062a\u0645\u0644".equals(job[4])) {
             bg = new Color(0xE8F7F0);
             fg = Theme.SUCCESS;
-        } else if ("جاي".equals(job[3])) {
+        } else if ("\u062c\u0627\u064a".equals(job[4])) {
             bg = new Color(0xFFF5E6);
             fg = Theme.WARNING;
         }
-        Pill pill = new Pill(job[3], bg, fg, Theme.R_CHIP, 12f, false);
-        int pw = (int) Ui.width(job[3], Theme.medium(12), true) + Theme.px(28);
+        Pill pill = new Pill(job[4], bg, fg, Theme.R_CHIP, 12f, false);
+        int pw = (int) Ui.width(job[4], Theme.medium(12), true) + Theme.px(28);
         pill.setBounds(Theme.px(24) + Theme.px(96) + Theme.px(18) + Theme.px(140) + Theme.px(18),
                 Theme.px(y + 26), pw, Theme.px(26));
         list.add(pill);
 
-        JLabel amount = new JLabel(job[2]);
+        JLabel amount = new JLabel(job[3]);
         amount.setFont(Theme.bold(16));
         amount.setForeground(Theme.NAVY);
         amount.setHorizontalAlignment(JLabel.RIGHT);
@@ -143,13 +172,9 @@ public class JobsScreen extends BaseScreen {
                 Theme.px(140), Theme.px(24));
         list.add(amount);
 
-        FlatButton open = new FlatButton("تفاصيل", FlatButton.Variant.SECONDARY, Theme.R_CTRL, 13);
+        FlatButton open = new FlatButton("\u062a\u0641\u0627\u0635\u064a\u0644", FlatButton.Variant.SECONDARY, Theme.R_CTRL, 13);
         open.setBounds(Theme.px(24), Theme.px(y + 21), Theme.px(96), Theme.px(38));
-        open.addActionListener(e -> {
-            if (actions != null) {
-                actions.openJob(title);
-            }
-        });
+        open.addActionListener(e -> openAction.run());
         list.add(open);
     }
 }

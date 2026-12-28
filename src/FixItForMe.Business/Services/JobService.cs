@@ -1,4 +1,4 @@
-﻿using FixItForMe.Business.Exceptions;
+using FixItForMe.Business.Exceptions;
 using FixItForMe.Contracts.Common;
 using FixItForMe.Contracts.Enums;
 using FixItForMe.Contracts.Jobs;
@@ -43,6 +43,47 @@ public class JobService(AppDbContext context) : IJobService
         );
     }
 
+    public async Task<IReadOnlyList<TechnicianJobSummaryDto>> GetForTechnicianAsync(long technicianId)
+    {
+        var requests = await context.RepairRequests
+            .AsNoTracking()
+            .Where(r => r.AssignedTechnicianId == technicianId)
+            .OrderByDescending(r => r.Id)
+            .Select(r => new { r.Id, r.Title, r.ClientId, r.Status, r.UpdatedAt })
+            .ToListAsync();
+
+        if (requests.Count == 0)
+            return [];
+
+        var clientIds = requests.Select(r => r.ClientId).Distinct().ToList();
+        var clientNames = await context.Users
+            .AsNoTracking()
+            .Where(u => clientIds.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.FullName);
+
+        var requestIds = requests.Select(r => r.Id).ToList();
+        var offerRows = await context.Offers
+            .AsNoTracking()
+            .Where(o => requestIds.Contains(o.RequestId) && o.Status == OfferStatus.Accepted)
+            .Select(o => new { o.RequestId, o.Price })
+            .ToListAsync();
+
+        var offerPrices = offerRows
+            .GroupBy(o => o.RequestId)
+            .ToDictionary(g => g.Key, g => g.First().Price);
+
+        return requests
+            .Select(r => new TechnicianJobSummaryDto(
+                r.Id,
+                r.Title,
+                clientNames.GetValueOrDefault(r.ClientId, ""),
+                r.Status,
+                offerPrices.GetValueOrDefault(r.Id, 0m),
+                0m,
+                offerPrices.GetValueOrDefault(r.Id, 0m),
+                r.UpdatedAt))
+            .ToList();
+    }
     private async Task<JobDto> ChangeStatusAsync(
         long requestId, long userId, RequestStatus expectedFrom, RequestStatus to)
     {

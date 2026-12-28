@@ -1,4 +1,4 @@
-﻿using FixItForMe.Api.Auth;
+using FixItForMe.Api.Auth;
 using FixItForMe.Business.Interfaces;
 using FixItForMe.Contracts.Jobs;
 using Microsoft.AspNetCore.Authorization;
@@ -14,6 +14,27 @@ public class JobsController(
     IJobPartService jobPartService,
     ICurrentUser currentUser) : ControllerBase
 {
+    [HttpGet("my")]
+    [Authorize(Policy = AuthorizationPolicies.TechnicianOnly)]
+    public async Task<ActionResult<IReadOnlyList<TechnicianJobSummaryDto>>> MyJobs()
+    {
+        var techId = currentUser.RequiredUserId;
+        var jobs = await jobService.GetForTechnicianAsync(techId);
+
+        var enriched = new List<TechnicianJobSummaryDto>(jobs.Count);
+        foreach (var job in jobs)
+        {
+            var cost = await jobPartService.GetCostSummaryAsync(job.RequestId, techId);
+            enriched.Add(job with
+            {
+                OfferPrice = cost.OfferPrice > 0 ? cost.OfferPrice : job.OfferPrice,
+                ApprovedPartsTotal = cost.ApprovedPartsTotal,
+                TotalCost = cost.TotalCost
+            });
+        }
+
+        return Ok(enriched);
+    }
     [HttpGet("{requestId:long}")]
     public async Task<ActionResult<JobDto>> Get(long requestId) =>
         Ok(await jobService.GetAsync(requestId, currentUser.RequiredUserId));
