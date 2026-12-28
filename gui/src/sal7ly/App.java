@@ -679,6 +679,18 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
     // ---------------- ProfileScreen ----------------
 
+    private void performLogout() {
+        api.clearSession();
+        technicianId = 0;
+        technicianCategoryIds = List.of();
+        pendingPhone = "";
+        editProfile = false;
+        TopNav.sessionName = null;
+        TopNav.clientMode = false;
+        State.I.offers.clear();
+        Launcher.showChooser();
+        frame.dispose();
+    }
     private void showProfile() {
 
         new SwingWorker<TechnicianProfile, Void>() {
@@ -740,6 +752,11 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
                         @Override
                         public void showReviews() {
                             showTechnicianReviews();
+                        }
+
+                        @Override
+                        public void logout() {
+                            performLogout();
                         }
                     };
 
