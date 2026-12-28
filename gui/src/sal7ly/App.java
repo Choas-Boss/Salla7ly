@@ -72,6 +72,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
     private long technicianId;
     private List<Long> technicianCategoryIds = List.of();
+    private boolean editProfile = false;
 
     public App() {
 
