@@ -12,6 +12,7 @@ import sal7ly.ui.screens.CoverageScreen;
 import sal7ly.ui.screens.DocumentsScreen;
 import sal7ly.ui.screens.EmergencyRequestsScreen;
 import sal7ly.ui.screens.NotVerifiedScreen;
+import sal7ly.ui.screens.OffersScreen;
 import sal7ly.ui.screens.PortfolioScreen;
 import sal7ly.ui.screens.ReviewScreen;
 import sal7ly.ui.screens.VerificationStatusScreen;
@@ -1462,7 +1463,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
             case "jobs" -> askForJobId();
 
-            case "offers" -> showUnsupportedOffers();
+            case "offers" -> showOffers();
 
             default -> sal7ly.ui.components.AppDialog.showMessageDialog(
                     frame,
@@ -1473,6 +1474,97 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
         }
     }
 
+    private void showOffers() {
+        new SwingWorker<List<ApiClient.TechnicianOfferDto>, Void>() {
+            @Override
+            protected List<ApiClient.TechnicianOfferDto> doInBackground() {
+                return api.getMyOffers();
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    List<ApiClient.TechnicianOfferDto> items = get();
+                    State.I.offers.clear();
+                    java.util.Map<String, ApiClient.TechnicianOfferDto> byTitle = new java.util.HashMap<>();
+
+                    if (items != null) {
+                        for (ApiClient.TechnicianOfferDto offer : items) {
+                            String title = "\u0637\u0644\u0628 \u0631\u0642\u0645 #" + offer.requestId();
+                            String note = (offer.note() == null || offer.note().isBlank())
+                                    ? ""
+                                    : " \u00b7 \u0645\u0644\u0627\u062d\u0638\u0629: " + offer.note().trim();
+                            String meta = "\u0627\u0644\u0645\u062f\u0629 \u0627\u0644\u0645\u062a\u0648\u0642\u0639\u0629: "
+                                    + offer.estimatedHours()
+                                    + " \u0633\u0627\u0639\u0629"
+                                    + note;
+                            String price = (offer.price() == null ? "0" : offer.price().stripTrailingZeros().toPlainString())
+                                    + " \u062c.\u0645";
+                            String state = offerStatusArabic(offer.status());
+
+                            State.I.offers.add(new State.Offer(title, meta, price, state));
+                            byTitle.put(title, offer);
+                        }
+                    }
+
+                    OffersScreen.Actions actions = new OffersScreen.Actions() {
+                        @Override
+                        public void openOffer(String title) {
+                            ApiClient.TechnicianOfferDto selected = byTitle.get(title);
+                            if (selected == null) {
+                                return;
+                            }
+                            String details = title
+                                    + "\n\u0627\u0644\u0633\u0639\u0631: "
+                                    + (selected.price() == null ? "0" : selected.price().stripTrailingZeros().toPlainString())
+                                    + " \u062c.\u0645"
+                                    + "\n\u0627\u0644\u0645\u062f\u0629 \u0627\u0644\u0645\u062a\u0648\u0642\u0639\u0629: "
+                                    + selected.estimatedHours()
+                                    + " \u0633\u0627\u0639\u0629"
+                                    + "\n\u0627\u0644\u062d\u0627\u0644\u0629: "
+                                    + offerStatusArabic(selected.status())
+                                    + ((selected.note() == null || selected.note().isBlank())
+                                        ? ""
+                                        : "\n\u0645\u0644\u0627\u062d\u0638\u0629: " + selected.note().trim());
+                            sal7ly.ui.components.AppDialog.showMessageDialog(
+                                    frame,
+                                    details,
+                                    "\u062a\u0641\u0627\u0635\u064a\u0644 \u0627\u0644\u0639\u0631\u0636",
+                                    JOptionPane.INFORMATION_MESSAGE
+                            );
+                        }
+
+                        @Override
+                        public void filter(int index) {
+                            // OffersScreen filters State.I.offers internally.
+                        }
+                    };
+
+                    show(new OffersScreen(actions), "offers", false);
+                } catch (Exception ex) {
+                    sal7ly.ui.components.AppDialog.showMessageDialog(
+                            frame,
+                            ErrorHandler.messageOf(ex),
+                            "\u062a\u0639\u0630\u0631 \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u0639\u0631\u0648\u0636",
+                            JOptionPane.ERROR_MESSAGE
+                    );
+                }
+            }
+        }.execute();
+    }
+
+    private static String offerStatusArabic(String status) {
+        if (status == null) {
+            return "\u0645\u0641\u062a\u0648\u062d";
+        }
+        return switch (status) {
+            case "Pending", "0" -> "\u0645\u0641\u062a\u0648\u062d";
+            case "Accepted", "1" -> "\u0645\u0642\u0628\u0648\u0644";
+            case "Rejected", "2" -> "\u0645\u0631\u0641\u0648\u0636";
+            case "Withdrawn", "3" -> "\u0645\u0633\u062d\u0648\u0628";
+            default -> status;
+        };
+    }
     private void showUnsupportedOffers() {
 
         sal7ly.ui.components.AppDialog.showMessageDialog(

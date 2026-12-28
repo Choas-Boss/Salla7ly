@@ -665,6 +665,22 @@ public class ApiClient {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 
+    public record TechnicianOfferDto(
+            long id,
+            long requestId,
+            long technicianId,
+            String technicianName,
+            double averageRating,
+            java.math.BigDecimal price,
+            int estimatedHours,
+            String note,
+            String status,
+            String createdAt
+    ) {}
+
+    public List<TechnicianOfferDto> getMyOffers() {
+        return request("GET", "/api/offers/my", null, listType(TechnicianOfferDto.class));
+    }
     public record AccountInfo(String fullName, String email) {}
 
     public AccountInfo getAccount() {
