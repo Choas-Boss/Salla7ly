@@ -49,7 +49,7 @@ public class VerificationStatusScreen extends JPanel {
         card.add(ScreenKit.label("عادةً المراجعة بتاخد 24 ساعة. هنسنتك إشعار أول ما توافق.",
                 Theme.regular(14), Theme.MUTED, 40, 118, 760, 22, JLabel.RIGHT));
 
-        FlatButton nudge = new FlatButton("مطالبة بالموافقة على التوثيق", FlatButton.Variant.PRIMARY, Theme.R_CTRL, 14);
+        FlatButton nudge = new FlatButton("تحديث الحالة", FlatButton.Variant.PRIMARY, Theme.R_CTRL, 14);
         nudge.setBounds(Theme.px(40), Theme.px(158), Theme.px(246), Theme.px(44));
         nudge.addActionListener(e -> actions.nudge());
         card.add(nudge);

@@ -1259,10 +1259,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
             @Override
             public void nudge() {
-                sal7ly.ui.components.AppDialog.showMessageDialog(
-                        frame,
-                        "إرسال تذكير مباشر غير متاح حاليًا من خلال الـAPI المتصل بالتطبيق."
-                );
+                showProfile();
             }
 
             @Override
