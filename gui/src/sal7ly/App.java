@@ -1,4 +1,3 @@
-
 package sal7ly;
 
 import sal7ly.api.ApiClient;
@@ -675,11 +674,13 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
                 try {
 
                     TechnicianProfile profile = get();
+                    syncState(profile);
 
                     ProfileScreen.Actions actions = new ProfileScreen.Actions() {
 
                         @Override
                         public void next(String name, String bio) {
+                            showCoverage();
                         }
 
                         @Override
@@ -729,6 +730,20 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
             }
 
         }.execute();
+    }
+
+    private void syncState(TechnicianProfile profile) {
+        if (profile == null) {
+            return;
+        }
+        if (profile.fullName() != null && !profile.fullName().isBlank()) {
+            sal7ly.State.I.name = profile.fullName();
+            sal7ly.State.I.cardHolder = profile.fullName();
+        }
+        if (profile.bio() != null) {
+            sal7ly.State.I.bio = profile.bio();
+        }
+        sal7ly.State.I.emergencyOptIn = profile.acceptsEmergencies();
     }
 
     private void showTechnicianReviews() {
@@ -843,14 +858,13 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
                 try {
 
-                    get();
+                    TechnicianProfile updated = get();
+                    syncState(updated);
+                    sal7ly.State.I.bio = safe(bio);
+                    sal7ly.State.I.emergencyOptIn = acceptsEmergencies;
 
-                    show(new sal7ly.ui.screens.ProfileSavedScreen(
-                            () -> showProfile(),
-                            () -> loadDashboard()
-                    ), "account", false);
-
-                 //   showProfile();
+               
+                    showCoverage();
 
                 } catch (Exception ex) {
 
@@ -864,6 +878,146 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
             }
 
         }.execute();
+    }
+
+    // ---------------- Onboarding wizard steps 2..6 ----------------
+
+    private void showCoverage() {
+
+        CoverageScreen.Actions actions = new CoverageScreen.Actions() {
+
+            @Override
+            public void next(
+                    List<String> specialties,
+                    boolean emergency,
+                    int km
+            ) {
+                sal7ly.State.I.specialties.clear();
+                if (specialties != null) {
+                    sal7ly.State.I.specialties.addAll(specialties);
+                }
+                sal7ly.State.I.emergencyOptIn = emergency;
+                sal7ly.State.I.coverageKm = km;
+                showIdentity();
+            }
+
+            @Override
+            public void back() {
+                showProfile();
+            }
+        };
+
+        show(new CoverageScreen(actions), "account", false);
+    }
+
+    private void showIdentity() {
+
+        IdentityScreen.Actions actions = new IdentityScreen.Actions() {
+
+            @Override
+            public void next() {
+                showDocuments();
+            }
+
+            @Override
+            public void back() {
+                showCoverage();
+            }
+        };
+
+        show(new IdentityScreen(actions), "account", false);
+    }
+
+    private void showPortfolio() {
+
+        PortfolioScreen.Actions actions = new PortfolioScreen.Actions() {
+
+            @Override
+            public void next(List<String> entries) {
+                sal7ly.State.I.certificates.clear();
+                if (entries != null) {
+                    for (String entry : entries) {
+                        if (entry != null && !entry.isBlank()) {
+                            String title = entry.split("\\|", 2)[0].trim();
+                            if (!title.isEmpty()) {
+                                sal7ly.State.I.certificates.add(title);
+                            }
+                        }
+                    }
+                }
+                showReview();
+            }
+
+            @Override
+            public void back() {
+                showDocuments();
+            }
+        };
+
+        show(new PortfolioScreen(actions), "account", false);
+    }
+
+    private void showReview() {
+
+        ReviewScreen.Actions actions = new ReviewScreen.Actions() {
+
+            @Override
+            public void submit() {
+                sal7ly.State.I.verification = "review";
+                showVerificationStatus();
+            }
+
+            @Override
+            public void back() {
+                showPortfolio();
+            }
+        };
+
+        show(new ReviewScreen(actions), "account", false);
+    }
+
+    private void showVerificationStatus() {
+
+        VerificationStatusScreen.Actions actions = new VerificationStatusScreen.Actions() {
+
+            @Override
+            public void nudge() {
+                sal7ly.ui.components.AppDialog.showMessageDialog(
+                        frame,
+                        "تم إرسال طلب تذكير لمراجعة التوثيق."
+                );
+            }
+
+            @Override
+            public void previewUnverified() {
+                showNotVerified();
+            }
+
+            @Override
+            public void back() {
+                loadDashboard();
+            }
+        };
+
+        show(new VerificationStatusScreen(actions), "account", false);
+    }
+
+    private void showNotVerified() {
+
+        NotVerifiedScreen.Actions actions = new NotVerifiedScreen.Actions() {
+
+            @Override
+            public void completeVerification() {
+                showProfile();
+            }
+
+            @Override
+            public void back() {
+                loadDashboard();
+            }
+        };
+
+        show(new NotVerifiedScreen(actions), "account", false);
     }
 
     // ---------------- DocumentsScreen ----------------
@@ -883,17 +1037,31 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
                 try {
 
                     List<VerificationDocument> documents = get();
+                    if (documents != null) {
+                        for (VerificationDocument document : documents) {
+                            if (document == null || document.docType() == null) {
+                                continue;
+                            }
+                            switch (document.docType()) {
+                                case "IdCard" -> sal7ly.State.I.docFiles[0] = "مرفوع على السيرفر";
+                                case "Certificate" -> sal7ly.State.I.docFiles[1] = "مرفوع على السيرفر";
+                                case "ExperienceProof" -> sal7ly.State.I.docFiles[2] = "مرفوع على السيرفر";
+                                default -> {
+                                }
+                            }
+                        }
+                    }
 
                     DocumentsScreen.Actions actions = new DocumentsScreen.Actions() {
 
                         @Override
                         public void next() {
-                            loadDashboard();
+                            showPortfolio();
                         }
 
                         @Override
                         public void back() {
-                            showProfile();
+                            showIdentity();
                         }
 
                         @Override
@@ -959,6 +1127,9 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
                 try {
 
                     get();
+                    if (index >= 0 && index < sal7ly.State.I.docFiles.length && file != null) {
+                        sal7ly.State.I.docFiles[index] = file.getName();
+                    }
 
                     sal7ly.ui.components.AppDialog.showMessageDialog(
                             frame,
