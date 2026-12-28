@@ -47,7 +47,21 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
             "http://localhost:5159"
     );
 
-    private final ApiClient api = new ApiClient(API_BASE_URL);
+    private static ApiClient shared;
+
+    private final ApiClient api = shared != null ? shared : new ApiClient(API_BASE_URL);
+
+    /** Opens the technician app with a session that is already signed in. */
+    static void openSession(ApiClient client, AuthResponse auth) {
+        shared = client;
+        App app = new App();
+        shared = null;
+        app.technicianId = auth.user().id();
+        TopNav.sessionName = auth.user().fullName();
+        app.loadDashboard();
+        app.frame.setLocationRelativeTo(null);
+        app.frame.setVisible(true);
+    }
 
     // JobsApi uses the existing ApiClient instead of creating another HTTP client.
     private final JobsApi jobsApi = new JobsApi(api);

@@ -839,14 +839,21 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
             return;
         }
 
-        if (!"Client".equals(auth.user().role())) {
-            sal7ly.ui.components.AppDialog.showMessageDialog(
-                    frame,
-                    "هذا التطبيق مخصص لحساب العميل. "
-                            + "لتشغيل حساب الفني افتح تطبيق الفني وسجّل الدخول هناك.",
-                    "نوع الحساب غير مناسب",
-                    JOptionPane.WARNING_MESSAGE
-            );
+        String type = auth.user().role();
+        if ("Technician".equals(type)) {
+            sal7ly.ui.components.TopNav.clientMode = false;
+            App.openSession(api, auth);
+            frame.dispose();
+            return;
+        }
+        if ("Admin".equals(type)) {
+            var admin = new sal7ly.ui.admin.AdminFrame(api, auth.user());
+            admin.setIconImages(sal7ly.ui.components.Logo.appIcons());
+            admin.setVisible(true);
+            frame.dispose();
+            return;
+        }
+        if (!"Client".equals(type)) {
             api.clearSession();
             goLanding();
             return;
