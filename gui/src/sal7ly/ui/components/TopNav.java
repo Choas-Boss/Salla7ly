@@ -44,6 +44,7 @@ public class TopNav extends JPanel {
             {"offers", "عروضي"},
             {"jobs", "شغلي والأرباح"},
             {"emergency", "طلبات الطوارئ"},
+            {"reviews", "تقييماتي"},
             {"account", "حسابي"},
     };
 
@@ -260,10 +261,8 @@ public class TopNav extends JPanel {
         return Math.max(92, text + 30);
     }
 
-    private int buttonWidth(NavButton b) {
-        Font f = Theme.bold(15);
-        int text = (int) Math.ceil(Ui.width(b.getText(), f, true));
-        return Math.max(72, text + 28);
+    private int buttonWidthPx(NavButton b) {
+        return Math.max(Theme.px(64), b.getPreferredSize().width + Theme.px(24));
     }
 
     @Override
@@ -279,8 +278,7 @@ public class TopNav extends JPanel {
     private void layoutChildren() {
         int w = getWidth() > 0 ? getWidth() : Theme.px(Theme.WIDTH);
         int h = getHeight() > 0 ? getHeight() : Theme.px(69);
-
-        int marginX = Theme.px(48);
+        int marginX = Theme.px(32);
 
         // Left cluster
         int chipW = Theme.px(chipWidth());
@@ -288,12 +286,11 @@ public class TopNav extends JPanel {
         int chipY = (h - chipH) / 2;
         userName.setBounds(0, 0, chipW, chipH);
         userChip.setBounds(marginX, chipY, chipW, chipH);
-
         int leftLimit = marginX + chipW + Theme.px(12);
         if (bell.isVisible()) {
             int bellS = Theme.px(44);
             bell.setBounds(leftLimit, (h - bellS) / 2, bellS, bellS);
-            leftLimit += bellS + Theme.px(16);
+            leftLimit += bellS + Theme.px(12);
         }
 
         // Right cluster: logo
@@ -301,8 +298,7 @@ public class TopNav extends JPanel {
         int logoH = Theme.px(28);
         int logoX = w - marginX - logoW;
         logo.setBounds(logoX, (h - logoH) / 2, logoW, logoH);
-
-        int rightCursor = logoX - Theme.px(20);
+        int rightCursor = logoX - Theme.px(16);
 
         // Optional city chip next to the logo
         if (cityChip != null) {
@@ -311,21 +307,19 @@ public class TopNav extends JPanel {
             int cx = rightCursor - cw;
             cityLabel.setBounds(0, 0, cw, ch);
             cityChip.setBounds(cx, (h - ch) / 2, cw, ch);
-            rightCursor = cx - Theme.px(20);
+            rightCursor = cx - Theme.px(16);
         }
 
         // Navigation buttons centered in the available space
         int btnH = Theme.px(38);
         int btnY = (h - btnH) / 2;
-        int gap = Theme.px(8);
+        int gap = Theme.px(4);
 
         // Calculate total navigation width
         int totalWidth = 0;
-
         for (NavButton b : sections) {
-            totalWidth += Theme.px(buttonWidth(b));
+            totalWidth += buttonWidthPx(b);
         }
-
         totalWidth += gap * Math.max(0, sections.size() - 1);
 
         // Available space between left and right clusters
@@ -342,14 +336,11 @@ public class TopNav extends JPanel {
         // Center the navigation group
         int centeredRight = leftLimit + (availableWidth + totalWidth) / 2;
         int cursor = centeredRight;
-
         for (NavButton b : sections) {
-            int bw = Theme.px(buttonWidth(b));
+            int bw = buttonWidthPx(b);
             int bx = cursor - bw;
-
             b.setVisible(true);
             b.setBounds(bx, btnY, bw, btnH);
-
             cursor = bx - gap;
         }
     }
