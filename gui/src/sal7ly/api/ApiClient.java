@@ -729,6 +729,20 @@ public class ApiClient {
     // Account
     // ============================================================
 
+    public record TechnicianJobDto(
+            long requestId,
+            String title,
+            String clientName,
+            String status,
+            java.math.BigDecimal offerPrice,
+            java.math.BigDecimal approvedPartsTotal,
+            java.math.BigDecimal totalCost,
+            String updatedAt
+    ) {}
+
+    public List<TechnicianJobDto> getMyJobs() {
+        return request("GET", "/api/jobs/my", null, listType(TechnicianJobDto.class));
+    }
     public record AccountInfo(String fullName, String email) {}
 
     public AccountInfo getAccount() {

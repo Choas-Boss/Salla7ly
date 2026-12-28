@@ -15,6 +15,9 @@ import sal7ly.ui.screens.DocumentsScreen;
 import sal7ly.ui.screens.EmergencyRequestsScreen;
 import sal7ly.ui.screens.NotVerifiedScreen;
 import sal7ly.ui.screens.OffersScreen;
+import sal7ly.ui.screens.JobsScreen;
+import sal7ly.ui.screens.JobsHubScreen;
+import sal7ly.ui.screens.EarningsScreen;
 import sal7ly.ui.screens.PortfolioScreen;
 import sal7ly.ui.screens.ReviewScreen;
 import sal7ly.ui.screens.VerificationStatusScreen;
@@ -1290,6 +1293,239 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
     // ---------------- Job APIs ----------------
 
+    private void showJobsHub() {
+        new SwingWorker<Object[], Void>() {
+            @Override
+            protected Object[] doInBackground() {
+                List<ApiClient.TechnicianJobDto> jobs = api.getMyJobs();
+                List<ApiClient.TechnicianOfferDto> offers = List.of();
+                try {
+                    offers = api.getMyOffers();
+                } catch (RuntimeException ignored) {
+                }
+                return new Object[]{
+                        jobs == null ? List.of() : jobs,
+                        offers == null ? List.of() : offers
+                };
+            }
+
+            @Override
+            @SuppressWarnings("unchecked")
+            protected void done() {
+                try {
+                    Object[] data = get();
+                    List<ApiClient.TechnicianJobDto> jobs = (List<ApiClient.TechnicianJobDto>) data[0];
+                    List<ApiClient.TechnicianOfferDto> offers = (List<ApiClient.TechnicianOfferDto>) data[1];
+
+                    java.math.BigDecimal monthTotal = java.math.BigDecimal.ZERO;
+                    int activeJobs = 0;
+                    int pendingOffers = 0;
+                    List<String[]> cards = new java.util.ArrayList<>();
+
+                    for (ApiClient.TechnicianJobDto job : jobs) {
+                        java.math.BigDecimal cost = jobCost(job);
+                        if ("Completed".equalsIgnoreCase(job.status()) && isCurrentMonth(job.updatedAt())) {
+                            monthTotal = monthTotal.add(cost);
+                        }
+                        if ("InProgress".equalsIgnoreCase(job.status()) || "Accepted".equalsIgnoreCase(job.status())) {
+                            activeJobs++;
+                            if (cards.size() < 2) {
+                                boolean running = "InProgress".equalsIgnoreCase(job.status());
+                                cards.add(new String[]{
+                                        running ? "\u0642\u064a\u062f \u0627\u0644\u062a\u0646\u0641\u064a\u0630" : "\u0645\u0642\u0628\u0648\u0644",
+                                        running ? "#E8F2FE" : "#ECFDF3",
+                                        running ? "#002664" : "#1F8A5B",
+                                        safe(job.title()),
+                                        "\u0627\u0644\u0639\u0645\u064a\u0644: " + safe(job.clientName()) + " \u00b7 \u0637\u0644\u0628 #" + job.requestId()
+                                });
+                            }
+                        }
+                    }
+
+                    for (ApiClient.TechnicianOfferDto offer : offers) {
+                        if ("Pending".equalsIgnoreCase(offer.status())) {
+                            pendingOffers++;
+                            if (cards.size() < 2) {
+                                cards.add(new String[]{
+                                        "\u0645\u0633\u062a\u0646\u064a \u0631\u062f",
+                                        "#FFF5E6",
+                                        "#B45309",
+                                        "\u0637\u0644\u0628 \u0631\u0642\u0645 #" + offer.requestId(),
+                                        "\u0627\u0644\u0645\u062f\u0629 \u0627\u0644\u0645\u062a\u0648\u0642\u0639\u0629: " + offer.estimatedHours() + " \u0633\u0627\u0639\u0629 \u00b7 " + formatMoney(offer.price())
+                                });
+                            }
+                        }
+                    }
+
+                    JobsHubScreen.Actions actions = new JobsHubScreen.Actions() {
+                        @Override public void openOffers() { showOffers(); }
+                        @Override public void openJobs() { showMyJobs(); }
+                        @Override public void openEarnings() { showEarnings(); }
+                    };
+
+                    show(new JobsHubScreen(formatMoney(monthTotal), activeJobs, pendingOffers, cards, actions), "jobs", false);
+                } catch (Exception ex) {
+                    sal7ly.ui.components.AppDialog.showMessageDialog(
+                            frame,
+                            ErrorHandler.messageOf(ex),
+                            "\u062a\u0639\u0630\u0631 \u062a\u062d\u0645\u064a\u0644 \u0634\u063a\u0644\u064a \u0648\u0627\u0644\u0623\u0631\u0628\u0627\u062d",
+                            JOptionPane.ERROR_MESSAGE
+                    );
+                }
+            }
+        }.execute();
+    }
+
+    private void showMyJobs() {
+        new SwingWorker<List<ApiClient.TechnicianJobDto>, Void>() {
+            @Override
+            protected List<ApiClient.TechnicianJobDto> doInBackground() {
+                return api.getMyJobs();
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    List<ApiClient.TechnicianJobDto> jobs = get();
+                    List<String[]> rows = new java.util.ArrayList<>();
+                    if (jobs != null) {
+                        for (ApiClient.TechnicianJobDto job : jobs) {
+                            rows.add(new String[]{
+                                    String.valueOf(job.requestId()),
+                                    safe(job.title()),
+                                    "\u0627\u0644\u0639\u0645\u064a\u0644: " + safe(job.clientName()) + " \u00b7 \u0637\u0644\u0628 #" + job.requestId(),
+                                    formatMoney(jobCost(job)),
+                                    jobStateArabic(job.status())
+                            });
+                        }
+                    }
+
+                    JobsScreen.Actions actions = new JobsScreen.Actions() {
+                        @Override public void openJob(String title) { }
+                        @Override public void openJobById(long requestId) { App.this.openJob(requestId); }
+                        @Override public void filter(int index) { }
+                        @Override public void openEarnings() { showEarnings(); }
+                    };
+
+                    show(new JobsScreen(rows, actions), "jobs", false);
+                } catch (Exception ex) {
+                    sal7ly.ui.components.AppDialog.showMessageDialog(
+                            frame,
+                            ErrorHandler.messageOf(ex),
+                            "\u062a\u0639\u0630\u0631 \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u0634\u063a\u0644 \u0627\u0644\u062d\u0627\u0644\u064a",
+                            JOptionPane.ERROR_MESSAGE
+                    );
+                }
+            }
+        }.execute();
+    }
+
+    private void showEarnings() {
+        new SwingWorker<List<ApiClient.TechnicianJobDto>, Void>() {
+            @Override
+            protected List<ApiClient.TechnicianJobDto> doInBackground() {
+                return api.getMyJobs();
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    List<ApiClient.TechnicianJobDto> jobs = get();
+                    java.math.BigDecimal totalEarned = java.math.BigDecimal.ZERO;
+                    java.math.BigDecimal monthEarned = java.math.BigDecimal.ZERO;
+                    java.math.BigDecimal pendingEarned = java.math.BigDecimal.ZERO;
+                    int completedCount = 0;
+                    int monthCount = 0;
+                    List<String[]> ledger = new java.util.ArrayList<>();
+
+                    if (jobs != null) {
+                        for (ApiClient.TechnicianJobDto job : jobs) {
+                            java.math.BigDecimal cost = jobCost(job);
+                            if ("Completed".equalsIgnoreCase(job.status())) {
+                                totalEarned = totalEarned.add(cost);
+                                completedCount++;
+                                if (isCurrentMonth(job.updatedAt())) {
+                                    monthEarned = monthEarned.add(cost);
+                                    monthCount++;
+                                }
+                                ledger.add(new String[]{
+                                        safe(job.title()) + " \u00b7 " + safe(job.clientName()),
+                                        "\u0645\u0643\u062a\u0645\u0644 \u00b7 \u0637\u0644\u0628 #" + job.requestId(),
+                                        "+ " + formatMoney(cost),
+                                        "true"
+                                });
+                            } else if ("InProgress".equalsIgnoreCase(job.status()) || "Accepted".equalsIgnoreCase(job.status())) {
+                                pendingEarned = pendingEarned.add(cost);
+                                ledger.add(new String[]{
+                                        safe(job.title()) + " \u00b7 " + safe(job.clientName()),
+                                        jobStateArabic(job.status()) + " \u00b7 \u0637\u0644\u0628 #" + job.requestId(),
+                                        formatMoney(cost),
+                                        "false"
+                                });
+                            }
+                        }
+                    }
+
+                    String monthNote = "\u0645\u0646 " + monthCount + " \u0634\u063a\u0644\u0627\u0646\u0627\u062a";
+                    show(new EarningsScreen(
+                            formatMoney(totalEarned),
+                            formatMoney(monthEarned),
+                            formatMoney(pendingEarned),
+                            monthNote,
+                            completedCount,
+                            ledger,
+                            () -> sal7ly.ui.components.AppDialog.showMessageDialog(
+                                    frame,
+                                    "\u062e\u062f\u0645\u0629 \u0637\u0644\u0628 \u0627\u0644\u062a\u062d\u0648\u064a\u0644 \u0627\u0644\u0628\u0646\u0643\u064a \u063a\u064a\u0631 \u0645\u062a\u0648\u0641\u0631\u0629 \u062d\u0627\u0644\u064a\u064b\u0627 \u0641\u064a \u0627\u0644\u0633\u064a\u0631\u0641\u0631.",
+                                    "\u0637\u0644\u0628 \u062a\u062d\u0648\u064a\u0644",
+                                    JOptionPane.INFORMATION_MESSAGE
+                            )
+                    ), "jobs", false);
+                } catch (Exception ex) {
+                    sal7ly.ui.components.AppDialog.showMessageDialog(
+                            frame,
+                            ErrorHandler.messageOf(ex),
+                            "\u062a\u0639\u0630\u0631 \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u0623\u0631\u0628\u0627\u062d",
+                            JOptionPane.ERROR_MESSAGE
+                    );
+                }
+            }
+        }.execute();
+    }
+
+    private static java.math.BigDecimal jobCost(ApiClient.TechnicianJobDto job) {
+        if (job == null) return java.math.BigDecimal.ZERO;
+        if (job.totalCost() != null && job.totalCost().compareTo(java.math.BigDecimal.ZERO) > 0) {
+            return job.totalCost();
+        }
+        return job.offerPrice() == null ? java.math.BigDecimal.ZERO : job.offerPrice();
+    }
+
+    private static String formatMoney(java.math.BigDecimal value) {
+        java.math.BigDecimal amount = value == null ? java.math.BigDecimal.ZERO : value;
+        java.text.DecimalFormatSymbols symbols = new java.text.DecimalFormatSymbols(java.util.Locale.US);
+        return new java.text.DecimalFormat("#,##0.##", symbols).format(amount) + " \u062c.\u0645";
+    }
+
+    private static String jobStateArabic(String status) {
+        if (status == null) return "";
+        return switch (status) {
+            case "InProgress", "2" -> "\u062c\u0627\u0631\u064a";
+            case "Accepted", "1" -> "\u062c\u0627\u064a";
+            case "Completed", "3" -> "\u0645\u0643\u062a\u0645\u0644";
+            default -> status;
+        };
+    }
+
+    private static boolean isCurrentMonth(String isoDate) {
+        if (isoDate == null || isoDate.isBlank()) return false;
+        try {
+            java.time.OffsetDateTime dt = java.time.OffsetDateTime.parse(isoDate);
+            return java.time.YearMonth.from(dt).equals(java.time.YearMonth.now());
+        } catch (Exception ex) {
+            return false;
+        }
+    }
     private void askForJobId() {
 
         String value = JOptionPane.showInputDialog(
@@ -1546,7 +1782,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
             case "account" -> showProfile();
 
-            case "jobs" -> askForJobId();
+            case "jobs" -> showJobsHub();
 
             case "offers" -> showOffers();
 

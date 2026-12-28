@@ -1,4 +1,4 @@
-﻿using FixItForMe.Contracts.Common;
+using FixItForMe.Contracts.Common;
 using FixItForMe.Contracts.Enums;
 
 namespace FixItForMe.Contracts.Jobs;
@@ -58,4 +58,14 @@ public record AssignedJobAddressDto(
     string Details,
     double? Latitude,
     double? Longitude
+);
+public record TechnicianJobSummaryDto(
+    long RequestId,
+    string Title,
+    string ClientName,
+    RequestStatus Status,
+    decimal OfferPrice,
+    decimal ApprovedPartsTotal,
+    decimal TotalCost,
+    DateTimeOffset UpdatedAt
 );
