@@ -2,7 +2,6 @@ package sal7ly;
 
 import sal7ly.api.ApiClient;
 import sal7ly.api.JobsApi;
-import sal7ly.api.TokenStore;
 import sal7ly.model.Models.*;
 import sal7ly.ui.Theme;
 import sal7ly.ui.components.Footer;
@@ -12,26 +11,17 @@ import sal7ly.ui.screens.DashboardScreen;
 import sal7ly.ui.screens.CoverageScreen;
 import sal7ly.ui.screens.DocumentsScreen;
 import sal7ly.ui.screens.EmergencyRequestsScreen;
-import sal7ly.ui.screens.NotificationsScreen;
 import sal7ly.ui.screens.NotVerifiedScreen;
 import sal7ly.ui.screens.PortfolioScreen;
 import sal7ly.ui.screens.ReviewScreen;
 import sal7ly.ui.screens.VerificationStatusScreen;
-import sal7ly.ui.screens.EarningsScreen;
-import sal7ly.ui.screens.EmergencyQuoteSentScreen;
-import sal7ly.ui.screens.JobsHubScreen;
 import sal7ly.ui.screens.VerificationApprovedScreen;
-import sal7ly.ui.screens.JobDetailsScreen;
-import sal7ly.ui.screens.JobsScreen;
-import sal7ly.ui.screens.OfferDetailsScreen;
-import sal7ly.ui.screens.OffersScreen;
 import sal7ly.ui.screens.ProfileScreen;
 import sal7ly.ui.screens.TypeScreen;
 import sal7ly.ui.screens.JobTrackingScreen;
 import sal7ly.util.ErrorHandler;
 
 import javax.swing.JFrame;
-import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
@@ -68,7 +58,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
     private JPanel current;
 
     private String pendingPhone = "";
-    private String accountRole = "Technician";
+    private boolean editProfile;
 
     private long technicianId;
     private List<Long> technicianCategoryIds = List.of();
@@ -521,8 +511,6 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
             return;
         }
 
-        accountRole = role;
-
         showSignup();
     }
 
@@ -860,7 +848,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
                     TechnicianProfile updated = get();
                     syncState(updated);
 
-               
+
                     showCoverage();
 
                 } catch (Exception ex) {
@@ -998,6 +986,26 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
                 "ExperienceProof"
         };
 
+        if (index < 0 || index >= types.length) {
+            sal7ly.ui.components.AppDialog.showMessageDialog(
+                    frame,
+                    "نوع المستند المحدد غير صحيح.",
+                    "تعذر رفع المستند",
+                    JOptionPane.WARNING_MESSAGE
+            );
+            return;
+        }
+
+        if (file == null || !file.isFile()) {
+            sal7ly.ui.components.AppDialog.showMessageDialog(
+                    frame,
+                    "اختَر ملفًا صالحًا قبل الرفع.",
+                    "ملف غير صالح",
+                    JOptionPane.WARNING_MESSAGE
+            );
+            return;
+        }
+
         Long categoryId = null;
         if (index == 1) {
             if (technicianCategoryIds != null && technicianCategoryIds.size() == 1) {
@@ -1082,7 +1090,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
         String[] types = {"IdCard", "Certificate", "ExperienceProof"};
         for (int i = 0; i < types.length; i++) {
             for (VerificationDocument doc : documents) {
-                if (types[i].equalsIgnoreCase(doc.docType())) {
+                if (doc != null && types[i].equalsIgnoreCase(doc.docType())) {
                     State.I.docFiles[i] = doc.docType();
                     break;
                 }
@@ -1160,7 +1168,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
             public void nudge() {
                 sal7ly.ui.components.AppDialog.showMessageDialog(
                         frame,
-                        "تم إرسال تذكير لفريق التوثيق بمراجعة حسابك."
+                        "إرسال تذكير مباشر غير متاح حاليًا من خلال الـAPI المتصل بالتطبيق."
                 );
             }
 
@@ -1327,6 +1335,16 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
     }
 
     private void showJobPartsBundle(JobBundle bundle) {
+
+        if (bundle == null || bundle.job() == null) {
+            sal7ly.ui.components.AppDialog.showMessageDialog(
+                    frame,
+                    "لم يرجع السيرفر بيانات صالحة للطلب.",
+                    "بيانات الطلب غير متاحة",
+                    JOptionPane.WARNING_MESSAGE
+            );
+            return;
+        }
 
         JobDto job = bundle.job();
 
