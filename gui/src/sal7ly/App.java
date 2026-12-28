@@ -72,6 +72,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
     private String accountRole = "Technician";
 
     private long technicianId;
+    private boolean editProfile;
 
     public App() {
 
@@ -675,7 +676,18 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
                     TechnicianProfile profile = get();
                     syncState(profile);
-
+                    if (profile != null && "Verified".equalsIgnoreCase(profile.verificationStatus()) && !editProfile) {
+                        show(new sal7ly.ui.screens.VerificationApprovedScreen(
+                                new sal7ly.ui.screens.VerificationApprovedScreen.Actions() {
+                                    @Override public void startReceiving() { loadDashboard(); }
+                                    @Override public void viewProfile() {
+                                        editProfile = true;
+                                        showProfile();
+                                    }
+                                }), "account", false);
+                        return;
+                    }
+                    editProfile = false;
                     ProfileScreen.Actions actions = new ProfileScreen.Actions() {
 
                         @Override
