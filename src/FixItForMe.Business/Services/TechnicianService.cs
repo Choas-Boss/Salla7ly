@@ -1,4 +1,3 @@
-
 using FixItForMe.Business.Exceptions;
 using FixItForMe.Business.Interfaces;
 using FixItForMe.Business.Mappings;
@@ -57,9 +56,12 @@ public class TechnicianService(
         var catIds = dto.CategoryIds.Distinct().ToList();
         var cityIds = dto.CityIds.Distinct().ToList();
 
-        if (catIds.Count == 0 || cityIds.Count == 0)
+        // Categories are selected on the technician profile screen.
+        // Cities are selected later, directly above the coverage map, so an
+        // empty city list is valid while the technician is completing the profile.
+        if (catIds.Count == 0)
             throw new AppValidationException(
-                "Select at least one category and one city.");
+                "Select at least one category.");
 
         if (await cats.Query().CountAsync(
                 c => catIds.Contains(c.Id) && c.IsActive, ct)
@@ -81,8 +83,7 @@ public class TechnicianService(
         bool hasLongitude = dto.CoverageLongitude.HasValue;
         bool hasRadius = dto.CoverageRadiusKm.HasValue;
 
-        if (hasLatitude != hasLongitude ||
-            hasLatitude != hasRadius)
+        if (hasLatitude != hasLongitude || hasLatitude != hasRadius)
         {
             throw new AppValidationException(
                 "Coverage latitude, longitude and radius must be provided together.");
@@ -94,31 +95,28 @@ public class TechnicianService(
             double longitude = dto.CoverageLongitude!.Value;
             int radius = dto.CoverageRadiusKm!.Value;
 
-            if (!double.IsFinite(latitude) ||
-                latitude < -90 || latitude > 90)
+            if (!double.IsFinite(latitude) || latitude < -90 || latitude > 90)
             {
                 throw new AppValidationException(
                     "Coverage latitude must be between -90 and 90.");
             }
 
-            if (!double.IsFinite(longitude) ||
-                longitude < -180 || longitude > 180)
+            if (!double.IsFinite(longitude) || longitude < -180 || longitude > 180)
             {
                 throw new AppValidationException(
                     "Coverage longitude must be between -180 and 180.");
             }
 
-            if (radius < 2 || radius > 16)
+            if (radius < 2 || radius > 50)
             {
                 throw new AppValidationException(
-                    "Coverage radius must be between 2 and 16 kilometers.");
+                    "Coverage radius must be between 2 and 50 kilometers.");
             }
         }
 
         var p = await LoadAsync(me.RequiredUserId, ct);
 
         p.Categories.Clear();
-
         foreach (long categoryId in catIds)
         {
             p.Categories.Add(new TechnicianCategory
@@ -129,7 +127,6 @@ public class TechnicianService(
         }
 
         p.Cities.Clear();
-
         foreach (long cityId in cityIds)
         {
             p.Cities.Add(new TechnicianCity
@@ -139,9 +136,14 @@ public class TechnicianService(
             });
         }
 
-        p.CoverageLatitude = dto.CoverageLatitude;
-        p.CoverageLongitude = dto.CoverageLongitude;
-        p.CoverageRadiusKm = dto.CoverageRadiusKm;
+        // Older callers may update only category/city selections. In that case,
+        // keep the existing map point and radius instead of clearing them.
+        if (hasLatitude)
+        {
+            p.CoverageLatitude = dto.CoverageLatitude;
+            p.CoverageLongitude = dto.CoverageLongitude;
+            p.CoverageRadiusKm = dto.CoverageRadiusKm;
+        }
 
         await uow.SaveChangesAsync(ct);
 
