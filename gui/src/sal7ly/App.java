@@ -618,6 +618,33 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
         }.execute();
     }
+    private void showQuote(OpenRequestFeedItemDto request) {
+        show(new sal7ly.ui.screens.QuoteScreen(request, new sal7ly.ui.screens.QuoteScreen.Actions() {
+            @Override public void cancel() { loadDashboard(); }
+
+             public void send(long id, double price, int minutes, String note) {
+                new SwingWorker<Object, Void>() {
+                    @Override protected Object doInBackground() {
+                        return api.request("POST", "/api/offers", java.util.Map.of(
+                                "requestId", id,
+                                "price", price,
+                                "estimatedHours", (minutes + 59) / 60,
+                                "note", note), Object.class);
+                    }
+                    @Override protected void done() {
+                        try {
+                            get();
+                            App.this.show(new sal7ly.ui.screens.OfferSentScreen(
+                                            request.title(), request.isEmergency(), () -> loadDashboard()),
+                                    "incoming", false);
+                        } catch (Exception ex) {
+                            sal7ly.ui.components.AppDialog.showMessageDialog(frame, ErrorHandler.messageOf(ex));
+                        }
+                    }
+                }.execute();
+            }
+        }), "incoming", false);
+    }
 
     private void loadEmergencies() {
         new SwingWorker<PagedResult<OpenRequestFeedItemDto>, Void>() {
@@ -634,6 +661,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
                         @Override public void openRequest(String title) { }
                         @Override public void openRequest(OpenRequestFeedItemDto r) { dashboardActions().openRequest(r); }
                         @Override public void back() { loadDashboard(); }
+                        @Override public void quote(OpenRequestFeedItemDto r) { showQuote(r); }
                     }), "emergency", false);
                 } catch (Exception ex) {
                     sal7ly.ui.components.AppDialog.showMessageDialog(frame, ErrorHandler.messageOf(ex),
@@ -655,39 +683,26 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
             ) {
                 showUnsupportedOffers();
             }
-
-            @Override
-            public void openRequest(String requestTitle) {
-
-                sal7ly.ui.components.AppDialog.showMessageDialog(
-                        frame,
-                        requestTitle,
-                        "طلب وارد",
-                        JOptionPane.INFORMATION_MESSAGE
-                );
-            }
-
             @Override
             public void openRequest(OpenRequestFeedItemDto request) {
-
-                String description = request.description() == null
-                        ? ""
-                        : request.description();
-
                 String message = "رقم الطلب: " + request.id()
                         + "\nالعنوان: " + safe(request.title())
                         + "\nالقسم: " + safe(request.categoryNameEn())
                         + "\nالمدينة: " + safe(request.cityNameEn())
-                        + "\nطوارئ: " + (request.isEmergency() ? "نعم" : "لا")
-                        + "\nالوصف: " + description;
-
+                        + "\nالوصف: " + safe(request.description());
                 sal7ly.ui.components.AppDialog.showMessageDialog(
-                        frame,
-                        message,
-                        "تفاصيل الطلب الوارد",
-                        JOptionPane.INFORMATION_MESSAGE
-                );
+                        frame, message, "تفاصيل الطلب", JOptionPane.INFORMATION_MESSAGE);
             }
+            @Override
+            public void quote(OpenRequestFeedItemDto request) {
+                showQuote(request);
+            }
+            @Override
+            public void openRequest(String requestTitle) {
+                sal7ly.ui.components.AppDialog.showMessageDialog(
+                        frame, requestTitle, "طلب وارد", JOptionPane.INFORMATION_MESSAGE);
+            }
+
         };
     }
 
