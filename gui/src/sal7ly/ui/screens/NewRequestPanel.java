@@ -54,6 +54,9 @@ public class NewRequestPanel extends JPanel {
     private boolean loadingServices;
     private int hazardIndex = 0;
     private int step = 0;
+    private double selectedLat = 31.2001;
+    private double selectedLng = 29.9187;
+    private int mapZoom = 14;
     private JButton next, back;
 
     public NewRequestPanel() {
@@ -129,7 +132,8 @@ public class NewRequestPanel extends JPanel {
         int categoryRows = (categories.size() + 3) / 4;
         int height = switch (step) {
             case 0 -> categories.isEmpty() ? 240 : Math.max(240, 25 + categoryRows * 101 + 62);
-            case 1, 2 -> 300;
+            case 1 -> 300;
+            case 2 -> 420;
             case 3 -> 230;
             case 4 -> 320;
             default -> 280;
@@ -343,15 +347,18 @@ public class NewRequestPanel extends JPanel {
     }
 
     private void address(JPanel card) {
-        RoundPanel map = new RoundPanel(Theme.CHIP, Theme.R_CTRL);
-        text(map, "\u0627\u0633\u062d\u0628 \u0627\u0644\u062f\u0628\u0648\u0633 \u0644\u062a\u062d\u062f\u064a\u062f \u0645\u0648\u0642\u0639\u0643", Theme.medium(14), Theme.NAVY, JLabel.CENTER, 0, 0, 790, 110);
-        place(card, map, 25, 20, 790, 110);
-        text(card, "\u0627\u0644\u0634\u0627\u0631\u0639", Theme.medium(14), Theme.INK, JLabel.RIGHT, 25, 140, 790, 24);
-        place(card, address, 25, 166, 790, 40);
-        text(card, "\u0631\u0642\u0645 \u0627\u0644\u0639\u0645\u0627\u0631\u0629", Theme.medium(14), Theme.INK, JLabel.RIGHT, 420, 214, 395, 24);
-        place(card, building, 420, 240, 395, 40);
-        text(card, "\u0627\u0644\u062f\u0648\u0631 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)", Theme.medium(14), Theme.INK, JLabel.RIGHT, 25, 214, 380, 24);
-        place(card, floor, 25, 240, 380, 40);
+        MapPicker map = new MapPicker(selectedLat, selectedLng, mapZoom, (lat, lng, zoom) -> {
+            selectedLat = lat;
+            selectedLng = lng;
+            mapZoom = zoom;
+        });
+        place(card, map, 25, 20, 790, 210);
+        text(card, "\u0627\u0644\u0634\u0627\u0631\u0639", Theme.medium(14), Theme.INK, JLabel.RIGHT, 25, 240, 790, 24);
+        place(card, address, 25, 266, 790, 40);
+        text(card, "\u0631\u0642\u0645 \u0627\u0644\u0639\u0645\u0627\u0631\u0629", Theme.medium(14), Theme.INK, JLabel.RIGHT, 420, 314, 395, 24);
+        place(card, building, 420, 340, 395, 40);
+        text(card, "\u0627\u0644\u062f\u0648\u0631 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)", Theme.medium(14), Theme.INK, JLabel.RIGHT, 25, 314, 380, 24);
+        place(card, floor, 25, 340, 380, 40);
     }
 
     private void review(JPanel card) {
@@ -359,10 +366,11 @@ public class NewRequestPanel extends JPanel {
                 ? "لم يتم تحديد خدمة"
                 : serviceLabel(selectedService);
         String photoSummary = photos.isEmpty() ? "لا توجد" : photos.size() + " (محفوظة محليًا فقط؛ لن تُرسل مع الطلب)";
+        String coords = String.format(java.util.Locale.US, "%.5f, %.5f", selectedLat, selectedLng);
         String[][] rows = {{"القسم", category.isBlank() ? "غير محدد" : category},
                 {"الخدمة", serviceName},
                 {"الاستعجال", urgency},
-                {"العنوان", address.getText() + "\u060c \u0639\u0645\u0627\u0631\u0629 " + building.getText() + (floor.getText().isBlank() ? "" : "\u060c \u0627\u0644\u062f\u0648\u0631 " + floor.getText())},
+                {"العنوان", address.getText() + "\u060c \u0639\u0645\u0627\u0631\u0629 " + building.getText() + (floor.getText().isBlank() ? "" : "\u060c \u0627\u0644\u062f\u0648\u0631 " + floor.getText()) + " (" + coords + ")"},
                 {"الوصف", description.getText()},
                 {"الصور", photoSummary}};
         for (int i = 0; i < rows.length; i++) {
@@ -454,7 +462,8 @@ public class NewRequestPanel extends JPanel {
 
         String street = address.getText().trim();
         RequestAddressDto requestAddress = new RequestAddressDto(
-                street, building.getText().trim(), floor.getText().isBlank() ? null : floor.getText().trim(), null, null, null);
+                street, building.getText().trim(), floor.getText().isBlank() ? null : floor.getText().trim(),
+                null, selectedLat, selectedLng);
         CreateRepairRequestDto body = new CreateRepairRequestDto(
                 cityId,
                 categoryId,
@@ -594,6 +603,191 @@ public class NewRequestPanel extends JPanel {
                 default -> { g2.drawRect(2, 2, 14, 14); g2.drawLine(9, 2, 9, 16);
                     g2.drawLine(2, 2, 9, 12); g2.drawLine(16, 2, 9, 12); }
             }
+            g2.dispose();
+        }
+    }
+
+    private static class MapPicker extends JPanel {
+        @FunctionalInterface
+        interface Listener {
+            void onChange(double lat, double lng, int zoom);
+        }
+        private static final int TILE_SIZE = 256;
+        private static final java.util.Map<String, Image> TILE_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
+        private static final java.util.Set<String> IN_FLIGHT = java.util.concurrent.ConcurrentHashMap.newKeySet();
+        private static final java.net.http.HttpClient HTTP = java.net.http.HttpClient.newBuilder()
+                .connectTimeout(java.time.Duration.ofSeconds(4))
+                .build();
+        private double centerLat;
+        private double centerLng;
+        private double pinLat;
+        private double pinLng;
+        private int zoom;
+        private final Listener listener;
+        MapPicker(double lat, double lng, int zoom, Listener listener) {
+            this.centerLat = lat;
+            this.centerLng = lng;
+            this.pinLat = lat;
+            this.pinLng = lng;
+            this.zoom = Math.max(4, Math.min(18, zoom));
+            this.listener = listener;
+            setLayout(null);
+            setOpaque(false);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            JButton zoomIn = zoomButton("+");
+            zoomIn.setBounds(Theme.px(12), Theme.px(12), Theme.px(28), Theme.px(28));
+            zoomIn.addActionListener(e -> setZoom(this.zoom + 1));
+            add(zoomIn);
+            JButton zoomOut = zoomButton("-");
+            zoomOut.setBounds(Theme.px(12), Theme.px(44), Theme.px(28), Theme.px(28));
+            zoomOut.addActionListener(e -> setZoom(this.zoom - 1));
+            add(zoomOut);
+            java.awt.event.MouseAdapter mouse = new java.awt.event.MouseAdapter() {
+                @Override public void mousePressed(java.awt.event.MouseEvent e) { movePinTo(e.getX(), e.getY()); }
+                @Override public void mouseDragged(java.awt.event.MouseEvent e) { movePinTo(e.getX(), e.getY()); }
+            };
+            addMouseListener(mouse);
+            addMouseMotionListener(mouse);
+        }
+        private JButton zoomButton(String text) {
+            JButton b = new JButton(text);
+            b.setFont(Theme.bold(15));
+            b.setForeground(Theme.INK);
+            b.setBackground(Theme.SURFACE);
+            b.setFocusPainted(false);
+            b.setBorder(BorderFactory.createLineBorder(Theme.LINE));
+            b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            return b;
+        }
+        private void setZoom(int next) {
+            int clamped = Math.max(4, Math.min(18, next));
+            if (clamped == zoom) return;
+            zoom = clamped;
+            centerLat = pinLat;
+            centerLng = pinLng;
+            if (listener != null) listener.onChange(pinLat, pinLng, zoom);
+            repaint();
+        }
+        private void movePinTo(int px, int py) {
+            int w = Math.max(1, getWidth());
+            int h = Math.max(1, getHeight());
+            int x = Math.max(8, Math.min(w - 8, px));
+            int y = Math.max(8, Math.min(h - 8, py));
+            double cx = lngToWorldX(centerLng, zoom);
+            double cy = latToWorldY(centerLat, zoom);
+            double wx = cx + (x - w / 2.0);
+            double wy = cy + (y - h / 2.0);
+            pinLng = worldXToLng(wx, zoom);
+            pinLat = worldYToLat(wy, zoom);
+            if (listener != null) listener.onChange(pinLat, pinLng, zoom);
+            repaint();
+        }
+        private static double lngToWorldX(double lng, int z) {
+            return (lng + 180.0) / 360.0 * TILE_SIZE * (1 << z);
+        }
+        private static double latToWorldY(double lat, int z) {
+            double sin = Math.sin(Math.toRadians(lat));
+            double y = 0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI);
+            return y * TILE_SIZE * (1 << z);
+        }
+        private static double worldXToLng(double wx, int z) {
+            return wx / (TILE_SIZE * (1 << z)) * 360.0 - 180.0;
+        }
+        private static double worldYToLat(double wy, int z) {
+            double n = Math.PI - 2.0 * Math.PI * wy / (TILE_SIZE * (1 << z));
+            return Math.toDegrees(Math.atan(0.5 * (Math.exp(n) - Math.exp(-n))));
+        }
+        private void fetchTile(int z, int tx, int ty) {
+            String key = z + "/" + tx + "/" + ty;
+            if (TILE_CACHE.containsKey(key) || !IN_FLIGHT.add(key)) return;
+            java.net.http.HttpRequest req = java.net.http.HttpRequest.newBuilder()
+                    .uri(java.net.URI.create("https://tile.openstreetmap.org/" + key + ".png"))
+                    .header("User-Agent", "Salla7lyDesktop/1.0")
+                    .timeout(java.time.Duration.ofSeconds(5))
+                    .GET().build();
+            HTTP.sendAsync(req, java.net.http.HttpResponse.BodyHandlers.ofByteArray())
+                    .thenAccept(res -> {
+                        IN_FLIGHT.remove(key);
+                        if (res.statusCode() == 200) {
+                            Image img = new ImageIcon(res.body()).getImage();
+                            TILE_CACHE.put(key, img);
+                            SwingUtilities.invokeLater(this::repaint);
+                        }
+                    })
+                    .exceptionally(ex -> { IN_FLIGHT.remove(key); return null; });
+        }
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int w = getWidth(), h = getHeight();
+            int r = Theme.px(Theme.R_CTRL);
+            Shape clip = new java.awt.geom.RoundRectangle2D.Float(0, 0, w, h, r, r);
+            g2.setClip(clip);
+            g2.setColor(new Color(0xEAF1F8));
+            g2.fillRect(0, 0, w, h);
+            double cx = lngToWorldX(centerLng, zoom);
+            double cy = latToWorldY(centerLat, zoom);
+            double topLeftX = cx - w / 2.0;
+            double topLeftY = cy - h / 2.0;
+            int maxTile = 1 << zoom;
+            int minTx = (int) Math.floor(topLeftX / TILE_SIZE);
+            int maxTx = (int) Math.floor((topLeftX + w) / TILE_SIZE);
+            int minTy = (int) Math.floor(topLeftY / TILE_SIZE);
+            int maxTy = (int) Math.floor((topLeftY + h) / TILE_SIZE);
+            boolean anyTile = false;
+            for (int tx = minTx; tx <= maxTx; tx++) {
+                for (int ty = minTy; ty <= maxTy; ty++) {
+                    if (ty < 0 || ty >= maxTile) continue;
+                    int wrappedTx = ((tx % maxTile) + maxTile) % maxTile;
+                    String key = zoom + "/" + wrappedTx + "/" + ty;
+                    Image tile = TILE_CACHE.get(key);
+                    int dx = (int) Math.round(tx * TILE_SIZE - topLeftX);
+                    int dy = (int) Math.round(ty * TILE_SIZE - topLeftY);
+                    if (tile != null) {
+                        g2.drawImage(tile, dx, dy, TILE_SIZE, TILE_SIZE, null);
+                        anyTile = true;
+                    } else {
+                        fetchTile(zoom, wrappedTx, ty);
+                    }
+                }
+            }
+            if (!anyTile) {
+                g2.setColor(new Color(0xDCE6F2));
+                for (int gx = 0; gx < w; gx += Theme.px(44)) g2.drawLine(gx, 0, gx, h);
+                for (int gy = 0; gy < h; gy += Theme.px(44)) g2.drawLine(0, gy, w, gy);
+                g2.setColor(Color.WHITE);
+                g2.setStroke(new BasicStroke(Theme.px(5)));
+                g2.drawLine(0, h / 3, w, h / 2);
+                g2.drawLine(w / 3, 0, w / 2, h);
+            }
+            int px = (int) Math.round(lngToWorldX(pinLng, zoom) - topLeftX);
+            int py = (int) Math.round(latToWorldY(pinLat, zoom) - topLeftY);
+            g2.setColor(new Color(0, 0, 0, 45));
+            g2.fillOval(px - Theme.px(8), py - Theme.px(3), Theme.px(16), Theme.px(6));
+            g2.setColor(Theme.NAVY);
+            int pw = Theme.px(22), ph = Theme.px(22);
+            g2.fillOval(px - pw / 2, py - Theme.px(28), pw, ph);
+            int[] xs = {px - Theme.px(8), px + Theme.px(8), px};
+            int[] ys = {py - Theme.px(12), py - Theme.px(12), py};
+            g2.fillPolygon(xs, ys, 3);
+            g2.setColor(Color.WHITE);
+            g2.fillOval(px - Theme.px(4), py - Theme.px(21), Theme.px(8), Theme.px(8));
+            String label = String.format(java.util.Locale.US, "%.5f, %.5f  ·  اسحب الدبوس لتحديد موقعك", pinLat, pinLng);
+            g2.setFont(Theme.medium(12));
+            FontMetrics fm = g2.getFontMetrics();
+            int bw = fm.stringWidth(label) + Theme.px(24);
+            int bh = Theme.px(26);
+            int bx = (w - bw) / 2, by = h - bh - Theme.px(10);
+            g2.setColor(new Color(255, 255, 255, 230));
+            g2.fillRoundRect(bx, by, bw, bh, bh, bh);
+            g2.setColor(Theme.LINE);
+            g2.drawRoundRect(bx, by, bw, bh, bh, bh);
+            g2.setColor(Theme.NAVY);
+            g2.drawString(label, bx + Theme.px(12), by + (bh + fm.getAscent() - fm.getDescent()) / 2);
+            g2.setClip(null);
+            g2.setColor(Theme.LINE);
+            g2.drawRoundRect(0, 0, w - 1, h - 1, r, r);
             g2.dispose();
         }
     }
