@@ -17,6 +17,7 @@ import sal7ly.model.Models.ResendOtpRequest;
 import sal7ly.model.Models.ResetPasswordRequest;
 import sal7ly.model.Models.VerifyOtpRequest;
 import sal7ly.ui.Theme;
+import sal7ly.ui.components.Logo;
 import sal7ly.ui.screens.AuthScreen;
 import sal7ly.ui.screens.LandingScreen;
 import sal7ly.ui.screens.NewRequestPanel;
@@ -52,6 +53,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
     private java.util.function.Supplier<JPanel> factory;
     private String section = "account";
     private boolean onLanding = false;
+    private boolean onChooser = false;
     private javax.swing.JScrollPane landingScroll;
     private LandingScreen landingScreen;
     private List<CategoryDto> catalogCategories;
@@ -65,6 +67,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
 
     public ClientApp() {
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        frame.setIconImages(Logo.appIcons());
         frame.setMinimumSize(new Dimension(700, 520));
         cards.setBackground(Theme.PAGE);
         frame.setContentPane(cards);
@@ -88,6 +91,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
     private void show(java.util.function.Supplier<JPanel> screen, String activeSection) {
         factory = screen;
         onLanding = false;
+        onChooser = false;
         section = activeSection;
         render();
     }
@@ -100,6 +104,17 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
             return;
         }
         JPanel content = factory.get();
+        if (onChooser) {
+            java.awt.GridBagConstraints constraints = new java.awt.GridBagConstraints();
+            constraints.fill = java.awt.GridBagConstraints.BOTH;
+            constraints.weightx = 1;
+            constraints.weighty = 1;
+            cards.removeAll();
+            cards.add(content, constraints);
+            cards.revalidate();
+            cards.repaint();
+            return;
+        }
         // NewRequestPanel already contains its own TopNav and Footer.
         JPanel page = content instanceof NewRequestPanel
                 ? content
@@ -112,6 +127,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
 
     /** Rebuilds the current screen at the scale that fits the window. */
     private void refit() {
+        if (onChooser) return;
         Dimension d = cards.getSize();
         if (d.width < 100 || d.height < 100) return;
 
@@ -136,6 +152,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
 
     public void goLanding() {
         onLanding = true;
+        onChooser = false;
         landingRatio = 0;
         renderLanding();
     }
@@ -173,7 +190,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
     }
 
     private final LandingScreen.Actions landingActions = new LandingScreen.Actions() {
-        @Override public void login() { goLogin(); }
+        @Override public void login() { goRoleChooser(); }
         @Override public void postRequest() {
             if (TokenStore.get() == null) goLogin();
             else openNewRequest();
@@ -375,12 +392,36 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
 
     // ---------------- Navigation ----------------
 
+    public void goRoleChooser() {
+        showChooser(this::goLogin, this::openTechApp, this::openAdminApp);
+    }
+
     public void goLogin() {
         show(() -> new AuthScreen(AuthScreen.Mode.LOGIN, this, null, false));
     }
 
     public void goAccountType() {
-        show(() -> new TypeScreen(this));
+        showChooser(() -> chooseRole("Client"), () -> chooseRole("Technician"), this::openAdminApp);
+    }
+
+    private void showChooser(Runnable onClient, Runnable onTech, Runnable onAdmin) {
+        factory = () -> Launcher.buildChooserPanel(onClient, onTech, onAdmin, this::goLanding);
+        onLanding = false;
+        onChooser = true;
+        section = "account";
+        render();
+    }
+
+    private void openTechApp() {
+        sal7ly.ui.components.TopNav.clientMode = false;
+        frame.dispose();
+        App.main(new String[0]);
+    }
+
+    private void openAdminApp() {
+        sal7ly.ui.components.TopNav.clientMode = false;
+        frame.dispose();
+        AdminApp.main(new String[0]);
     }
 
     public void goRecovery() {
@@ -825,6 +866,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
                 if (choice == JOptionPane.YES_OPTION) {
                     api.clearSession();
                     pendingPhone = "";
+                    sal7ly.ui.components.TopNav.sessionName = null;
                     goLanding();
                 }
             }), "account");
