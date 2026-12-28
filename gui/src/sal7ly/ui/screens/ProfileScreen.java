@@ -53,7 +53,7 @@ public class ProfileScreen extends JPanel {
         setLayout(null);
         setOpaque(false);
 
-        StepCard step = new StepCard("البيانات الأساسية للفني", 1, 6);
+        StepCard step = new StepCard("البيانات الأساسية للفني", 1, 5);
         step.setBounds(Theme.px(300), Theme.px(135), Theme.px(840), Theme.px(104));
         add(step);
 
@@ -76,7 +76,7 @@ public class ProfileScreen extends JPanel {
         add(label("النبذة", Theme.medium(14), Theme.MUTED, 1080, 324, 35, 24, JLabel.RIGHT));
         addField(bio, 325, 324, 740, 34);
 
-                add(label("سنوات الخبرة", Theme.medium(14), Theme.MUTED, 985, 370, 130, 24, JLabel.RIGHT));
+        add(label("سنوات الخبرة", Theme.medium(14), Theme.MUTED, 985, 370, 130, 24, JLabel.RIGHT));
         addField(yearsExperience, 725, 370, 245, 34);
 
         add(label("معرّفات التخصصات (Category IDs مفصولة بفاصلة)", Theme.medium(12), Theme.MUTED,

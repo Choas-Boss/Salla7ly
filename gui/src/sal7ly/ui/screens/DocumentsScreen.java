@@ -33,7 +33,7 @@ public class DocumentsScreen extends JPanel {
     public static final String LOCAL_LABEL = "مختار محليًا · لم يتم الرفع";
 
     private final StatusChip[] chips = new StatusChip[3];
-    private final StatusChip[] uploadState = new StatusChip[3];
+    private final FlatButton[] uploadButtons = new FlatButton[3];
     private final JLabel[] files = new JLabel[3];
     private final Actions actions;
     private final List<VerificationDocument> documents;
@@ -49,7 +49,7 @@ public class DocumentsScreen extends JPanel {
         setLayout(null);
         setOpaque(false);
 
-        StepCard step = new StepCard("مستندات التحقق", 4, 6);
+        StepCard step = new StepCard("مستندات التحقق", 3, 5);
         step.setBounds(Theme.px(300), Theme.px(135), Theme.px(840), Theme.px(104));
         add(step);
 
@@ -66,47 +66,48 @@ public class DocumentsScreen extends JPanel {
             Color statusFg = statusForeground(document == null ? null : document.status());
 
             StatusChip status = new StatusChip(statusText, statusBg, statusFg, null);
-            status.setBounds(Theme.px(325), Theme.px(rowY[i]), Theme.px(105), Theme.px(28));
+            status.setBounds(Theme.px(325), Theme.px(rowY[i]), Theme.px(105), Theme.px(32));
             if (document != null && document.rejectionReason() != null) {
                 status.setToolTipText("سبب الرفض: " + document.rejectionReason());
             }
             chips[i] = status;
             add(status);
 
-            StatusChip upload = new StatusChip("اضغط لرفع الملف", Theme.CHIP, Theme.NAVY, Theme.LINE);
-            upload.setBounds(Theme.px(450), Theme.px(rowY[i]), Theme.px(150), Theme.px(28));
-            upload.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            FlatButton upload = new FlatButton("اضغط لرفع الملف", FlatButton.Variant.SECONDARY, 9999f, 12);
+            upload.setBounds(Theme.px(445), Theme.px(rowY[i]), Theme.px(155), Theme.px(32));
             upload.setToolTipText("رفع المستند إلى السيرفر");
-            upload.addMouseListener(new java.awt.event.MouseAdapter() {
-                @Override public void mouseClicked(java.awt.event.MouseEvent e) { choose(index); }
-            });
-            uploadState[i] = upload;
+            upload.addActionListener(e -> choose(index));
+            uploadButtons[i] = upload;
             add(upload);
 
-            add(label(DOCS[i], Theme.regular(16), Theme.INK, 1010, rowY[i], 105, 28, JLabel.RIGHT));
+            add(label(DOCS[i], Theme.regular(16), Theme.INK, 1010, rowY[i] + 2, 105, 28, JLabel.RIGHT));
             String fileName = document == null ? "" : "تم تسجيل المستند على السيرفر";
-            JLabel file = label(fileName, Theme.regular(12), Theme.MUTED, 620, rowY[i] + 4, 365, 20, JLabel.RIGHT);
+            JLabel file = label(fileName, Theme.regular(12), Theme.MUTED, 615, rowY[i] + 6, 370, 20, JLabel.RIGHT);
             files[i] = file;
             add(file);
         }
 
         FlatButton refresh = new FlatButton("تحديث الحالة", FlatButton.Variant.SECONDARY, Theme.R_CTRL, 14);
-        refresh.setBounds(Theme.px(300), Theme.px(500), Theme.px(130), Theme.px(44));
-        refresh.addActionListener(e -> actions.refresh());
+        refresh.setBounds(Theme.px(300), Theme.px(524), Theme.px(140), Theme.px(44));
+        refresh.addActionListener(e -> {
+            refresh.setEnabled(false);
+            refresh.setText("جاري التحديث...");
+            actions.refresh();
+        });
         add(refresh);
 
         FlatButton next = new FlatButton("متابعة", FlatButton.Variant.PRIMARY, Theme.R_CTRL, 15);
-        next.setBounds(Theme.px(300), Theme.px(570), Theme.px(128), Theme.px(48));
+        next.setBounds(Theme.px(300), Theme.px(584), Theme.px(128), Theme.px(48));
         next.addActionListener(e -> actions.next());
         add(next);
 
         FlatButton back = new FlatButton("رجوع", FlatButton.Variant.SECONDARY, Theme.R_CTRL, 15);
-        back.setBounds(Theme.px(1060), Theme.px(570), Theme.px(80), Theme.px(48));
+        back.setBounds(Theme.px(1060), Theme.px(584), Theme.px(80), Theme.px(48));
         back.addActionListener(e -> actions.back());
         add(back);
 
         add(label("الملفات تُرفع إلى السيرفر، وحالة المراجعة تُعرض من بيانات الحساب.",
-                Theme.regular(12), Theme.MUTED, 300, 630, 840, 20, JLabel.RIGHT));
+                Theme.regular(12), Theme.MUTED, 300, 646, 840, 20, JLabel.RIGHT));
     }
 
     private VerificationDocument findDocument(String docType) {
@@ -123,8 +124,8 @@ public class DocumentsScreen extends JPanel {
         if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
             File file = chooser.getSelectedFile();
             files[index].setText("جاري رفع: " + file.getName());
-            uploadState[index].setText("جاري الرفع...");
-            uploadState[index].setEnabled(false);
+            uploadButtons[index].setText("جاري الرفع...");
+            uploadButtons[index].setEnabled(false);
             actions.upload(index, file);
         }
     }
@@ -133,12 +134,12 @@ public class DocumentsScreen extends JPanel {
     public String statusText(int index) { return chips[index].getText(); }
     public String fileNameText(int index) { return files[index].getText(); }
     public boolean localShown(int index) { return !files[index].getText().isBlank(); }
-    public String localText(int index) { return uploadState[index].getText(); }
+    public String localText(int index) { return uploadButtons[index].getText(); }
 
     /** Compatibility helper for the existing visual self-test. Active app flow uploads through Actions. */
     public void selectLocally(int index, File file) {
         files[index].setText(file == null ? "" : file.getName());
-        uploadState[index].setText(LOCAL_LABEL);
+        uploadButtons[index].setText(LOCAL_LABEL);
     }
 
     private static String statusArabic(String status) {

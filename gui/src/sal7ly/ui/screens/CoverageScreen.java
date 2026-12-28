@@ -49,7 +49,7 @@ public class CoverageScreen extends JPanel {
         setLayout(null);
         setOpaque(false);
 
-        StepCard step = new StepCard("التخصصات ونطاق التغطية", 2, 6);
+        StepCard step = new StepCard("التخصصات ونطاق التغطية", 2, 5);
         step.setBounds(Theme.px(300), Theme.px(135), Theme.px(840), Theme.px(104));
         add(step);
 
