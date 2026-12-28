@@ -143,7 +143,7 @@ public class TopNav extends JPanel {
         add(bell);
 
         // Optional city chip on onboarding/auth screens
-        if (onboarding && cityText != null && !cityText.isBlank() && !"-".equals(cityText)) {
+        if (false) {
             cityChip = new RoundPanel(Theme.PAGE, Theme.LINE, 14);
             cityChip.setLayout(null);
             cityLabel = new JLabel(cityText);
