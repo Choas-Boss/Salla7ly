@@ -19,6 +19,7 @@ public class EmergencyRequestsScreen extends BaseScreen {
         void openRequest(String requestTitle);
         default void openRequest(OpenRequestFeedItemDto request) { openRequest(request.title()); }
         void back();
+        default void quote(OpenRequestFeedItemDto request) { }
     }
 
     /** Empty list, kept for the preview tools. */
@@ -59,7 +60,7 @@ public class EmergencyRequestsScreen extends BaseScreen {
 
             FlatButton send = new FlatButton("\u0627\u0628\u0639\u062a \u0639\u0631\u0636\u0643", FlatButton.Variant.DANGER, Theme.R_CTRL, 15);
             send.setBounds(Theme.px(24), Theme.px(88), Theme.px(130), Theme.px(44));
-            send.addActionListener(e -> actions.sendOffer(item.title()));
+            send.addActionListener(e -> actions.quote(item));
             card.add(send);
 
             FlatButton details = new FlatButton("\u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644", FlatButton.Variant.SECONDARY, Theme.R_CTRL, 14);

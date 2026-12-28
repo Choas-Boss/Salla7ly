@@ -876,13 +876,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
 
         @Override
         public void openOffers(RequestDto request) {
-            sal7ly.ui.components.AppDialog.showMessageDialog(
-                    frame,
-                    "عرض العروض غير متاح حاليًا؛ "
-                            + "الـBackend لا يوفّر Offers API في Swagger الحالي.",
-                    "العروض غير متاحة",
-                    JOptionPane.INFORMATION_MESSAGE
-            );
+            showOffers(request.id);
         }
 
         @Override
@@ -1072,7 +1066,56 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
                 this::loadRequests
         ), "home");
     }
+    private void showOffers(long requestId) {
+        new SwingWorker<List<sal7ly.api.OfferDto>, Void>() {
+            @Override protected List<sal7ly.api.OfferDto> doInBackground() {
+                return api.request("GET", "/api/requests/" + requestId + "/offers", null,
+                        new com.google.gson.reflect.TypeToken<List<sal7ly.api.OfferDto>>() { }.getType());
+            }
+            @Override protected void done() {
+                try {
+                    List<sal7ly.api.OfferDto> offers = get();
+                    show(() -> new sal7ly.ui.screens.OfferCompareScreen(offers,
+                            new sal7ly.ui.screens.OfferCompareScreen.Actions() {
+                                @Override public void openOffer(sal7ly.api.OfferDto offer) { acceptOffer(offer); }
+                                @Override public void back() { loadRequests(); }
+                            }), "orders");
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex));
+                }
+            }
+        }.execute();
+    }
 
+    private void acceptOffer(sal7ly.api.OfferDto offer) {
+        showAcceptScreen(offer, false);
+    }
+
+    private void showAcceptScreen(sal7ly.api.OfferDto offer, boolean accepted) {
+        show(() -> new sal7ly.ui.screens.AcceptOfferScreen(offer, accepted,
+                () -> {
+                    if (accepted) {
+                        loadRequests();
+                        return;
+                    }
+                    new SwingWorker<Object, Void>() {
+                        @Override protected Object doInBackground() {
+                            return api.request("POST", "/api/offers/" + offer.getId() + "/accept",
+                                    null, Object.class);
+                        }
+                        @Override protected void done() {
+                            try {
+                                get();
+                                showAcceptScreen(offer, true);
+                            } catch (Exception ex) {
+                                JOptionPane.showMessageDialog(frame, ErrorHandler.messageOf(ex));
+                                showAcceptScreen(offer, false);
+                            }
+                        }
+                    }.execute();
+                },
+                () -> showOffers(offer.getRequestId())), "orders");
+    }
     private void loadRequests() {
         show(RequestsScreen::loading, "orders");
 

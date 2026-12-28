@@ -119,6 +119,12 @@ public class RequestsScreen extends JPanel {
 
         int lx = 18;
         final RequestDto req = r;
+        if ("Open".equals(r.status)) {
+            FlatButton offers = new FlatButton("العروض", FlatButton.Variant.PRIMARY, Theme.R_CTRL, 13);
+            offers.setBounds(Theme.px(470), Theme.px(26), Theme.px(116), Theme.px(40));
+            offers.addActionListener(e -> actions.openOffers(req));
+            p.add(offers);
+        }
         String actionText = null;
         Runnable action = null;
         if ("Open".equals(r.status) || "Assigned".equals(r.status) || "InProgress".equals(r.status)) {

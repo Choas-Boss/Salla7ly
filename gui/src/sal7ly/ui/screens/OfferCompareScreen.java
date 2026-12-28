@@ -126,7 +126,7 @@ public class OfferCompareScreen extends JPanel {
 
         add(label(o.getTechnicianName(), Theme.bold(20), Theme.INK, left, y, w, 27, JLabel.RIGHT));
 
-        String meta = String.format(Locale.US, "%.1f ★ · %s", o.getAverageRating(), arrival(o.getEstimatedHours()));
+        String meta = String.format(Locale.US, "التقييم %.1f · %s", o.getAverageRating(), arrival(o.getEstimatedHours()));
         add(label(meta, Theme.regular(16), Theme.MUTED, left, y + 38, w, 24, JLabel.RIGHT));
 
         add(label(formatPrice(o) + " ج.م", Theme.bold(26), Theme.NAVY, left, y + 73, w, 36, JLabel.RIGHT));

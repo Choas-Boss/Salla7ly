@@ -25,6 +25,7 @@ public class DashboardScreen extends JPanel {
         void openRequest(String requestTitle);
         default void openRequest(OpenRequestFeedItemDto request) { openRequest(request.title()); }
         default void openJobs() { }
+        default void quote(OpenRequestFeedItemDto request) { }
     }
 
     private final List<OpenRequestFeedItemDto> requests;
@@ -100,6 +101,11 @@ public class DashboardScreen extends JPanel {
         details.setBounds(Theme.px(24), Theme.px(52), Theme.px(112), Theme.px(38));
         details.addActionListener(e -> fireRequestAction(item));
         card.add(details);
+        FlatButton offer = new FlatButton("قدّم عرض", emergency ? FlatButton.Variant.DANGER
+                : FlatButton.Variant.PRIMARY, Theme.R_CTRL, 13);
+        offer.setBounds(Theme.px(146), Theme.px(52), Theme.px(112), Theme.px(38));
+        offer.addActionListener(e -> { if (actions != null) actions.quote(item); });
+        card.add(offer);
         add(card);
     }
 
