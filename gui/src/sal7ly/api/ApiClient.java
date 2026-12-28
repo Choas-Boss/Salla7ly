@@ -5,10 +5,12 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.reflect.TypeToken;
+import sal7ly.model.Models.*;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.lang.reflect.Type;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -18,16 +20,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import sal7ly.model.Models.*;
-
 /** HTTP client for the endpoints currently exposed by the Fix It for Me API. */
 public class ApiClient {
+
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(30);
 
     private final HttpClient http;
@@ -47,8 +47,6 @@ public class ApiClient {
                 .connectTimeout(REQUEST_TIMEOUT)
                 .build();
         this.gson = new Gson();
-
-        // Restore the access token used by the existing Admin application.
         this.accessToken = TokenStore.get();
     }
 
@@ -67,6 +65,7 @@ public class ApiClient {
     public void setTokens(String accessToken, String refreshToken) {
         this.accessToken = accessToken;
         this.refreshToken = refreshToken;
+
         if (accessToken == null || accessToken.isBlank()) {
             TokenStore.clear();
         } else {
@@ -81,7 +80,8 @@ public class ApiClient {
     }
 
     private void saveAuth(AuthResponse response) {
-        if (response == null || response.accessToken() == null || response.accessToken().isBlank()) {
+        if (response == null || response.accessToken() == null
+                || response.accessToken().isBlank()) {
             throw new ApiException("The API returned an invalid authentication response.", 0);
         }
         setTokens(response.accessToken(), response.refreshToken());
@@ -166,11 +166,18 @@ public class ApiClient {
     ) {
         HttpRequest.BodyPublisher publisher = body == null
                 ? HttpRequest.BodyPublishers.noBody()
-                : HttpRequest.BodyPublishers.ofString(gson.toJson(body), StandardCharsets.UTF_8);
+                : HttpRequest.BodyPublishers.ofString(
+                gson.toJson(body), StandardCharsets.UTF_8);
 
         String contentType = body == null ? null : "application/json; charset=UTF-8";
-        return execute(method, path, publisher, contentType,
-                HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8), authenticated);
+        return execute(
+                method,
+                path,
+                publisher,
+                contentType,
+                HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8),
+                authenticated
+        );
     }
 
     private <T> HttpResponse<T> execute(
@@ -241,7 +248,8 @@ public class ApiClient {
                     false
             );
 
-            if (response.statusCode() >= 400 || response.body() == null || response.body().isBlank()) {
+            if (response.statusCode() >= 400 || response.body() == null
+                    || response.body().isBlank()) {
                 clearSession();
                 return false;
             }
@@ -276,10 +284,13 @@ public class ApiClient {
 
         if (response.statusCode() >= 400) {
             String body = new String(response.body(), StandardCharsets.UTF_8);
-            throw new ApiException(errorMessage(response.statusCode(), body), response.statusCode());
+            throw new ApiException(
+                    errorMessage(response.statusCode(), body), response.statusCode());
         }
 
-        String contentType = response.headers().firstValue("Content-Type").orElse("").toLowerCase();
+        String contentType = response.headers()
+                .firstValue("Content-Type").orElse("").toLowerCase();
+
         String extension;
         if (contentType.contains("pdf")) extension = ".pdf";
         else if (contentType.contains("png")) extension = ".png";
@@ -324,17 +335,21 @@ public class ApiClient {
 
             ByteArrayOutputStream output = new ByteArrayOutputStream();
             writeUtf8(output, "--" + boundary + "\r\n");
-            writeUtf8(output, "Content-Disposition: form-data; name=\"DocumentType\"\r\n\r\n");
+            writeUtf8(output,
+                    "Content-Disposition: form-data; name=\"DocumentType\"\r\n\r\n");
             writeUtf8(output, documentType + "\r\n");
 
             if (categoryId != null) {
                 writeUtf8(output, "--" + boundary + "\r\n");
-                writeUtf8(output, "Content-Disposition: form-data; name=\"CategoryId\"\r\n\r\n");
+                writeUtf8(output,
+                        "Content-Disposition: form-data; name=\"CategoryId\"\r\n\r\n");
                 writeUtf8(output, categoryId + "\r\n");
             }
 
             writeUtf8(output, "--" + boundary + "\r\n");
-            writeUtf8(output, "Content-Disposition: form-data; name=\"File\"; filename=\"" + fileName + "\"\r\n");
+            writeUtf8(output,
+                    "Content-Disposition: form-data; name=\"File\"; filename=\""
+                            + fileName + "\"\r\n");
             writeUtf8(output, "Content-Type: " + mimeType + "\r\n\r\n");
             output.write(Files.readAllBytes(file));
             writeUtf8(output, "\r\n--" + boundary + "--\r\n");
@@ -354,7 +369,8 @@ public class ApiClient {
         }
     }
 
-    private static void writeUtf8(ByteArrayOutputStream output, String value) throws IOException {
+    private static void writeUtf8(ByteArrayOutputStream output, String value)
+            throws IOException {
         output.write(value.getBytes(StandardCharsets.UTF_8));
     }
 
@@ -362,18 +378,25 @@ public class ApiClient {
     // Catalog
     // ============================================================
 
+    public List<CityDto> getCities() {
+        return request("GET", "/api/cities", null, listType(CityDto.class));
+    }
+
     public List<CategoryDto> getCategories() {
         return request("GET", "/api/catalog/categories", null, listType(CategoryDto.class));
     }
 
     public List<ServiceDto> getServices(long categoryId) {
-        return request("GET", "/api/catalog/categories/" + categoryId + "/services",
-                null, listType(ServiceDto.class));
+        return request(
+                "GET",
+                "/api/catalog/categories/" + categoryId + "/services",
+                null,
+                listType(ServiceDto.class)
+        );
     }
 
     public ServiceDto getService(int serviceId) {
-        return request("GET", "/api/catalog/services/" + serviceId,
-                null, ServiceDto.class);
+        return request("GET", "/api/catalog/services/" + serviceId, null, ServiceDto.class);
     }
 
     // ============================================================
@@ -416,7 +439,8 @@ public class ApiClient {
     }
 
     public List<EmergencyServiceDto> getEmergencyServices() {
-        return request("GET", "/api/emergency/services", null, listType(EmergencyServiceDto.class));
+        return request("GET", "/api/emergency/services",
+                null, listType(EmergencyServiceDto.class));
     }
 
     // ============================================================
@@ -427,7 +451,11 @@ public class ApiClient {
         return request("POST", "/api/reviews", body, ReviewDto.class);
     }
 
-    public PagedResult<ReviewDto> getTechnicianReviews(long technicianId, int page, int pageSize) {
+    public PagedResult<ReviewDto> getTechnicianReviews(
+            long technicianId,
+            int page,
+            int pageSize
+    ) {
         String path = withQuery("/api/technicians/" + technicianId + "/reviews", Map.of(
                 "Page", page,
                 "PageSize", pageSize
@@ -470,7 +498,31 @@ public class ApiClient {
     }
 
     public List<VerificationDocument> getTechnicianDocuments() {
-        return request("GET", "/api/technician/documents", null, listType(VerificationDocument.class));
+        return request("GET", "/api/technician/documents",
+                null, listType(VerificationDocument.class));
+    }
+
+    // ============================================================
+    // Technician offers
+    // ============================================================
+
+    /** Mirrors FixItForMe.Contracts.Offers.OfferDto. */
+    public record TechnicianOfferDto(
+            long id,
+            long requestId,
+            long technicianId,
+            String technicianName,
+            double averageRating,
+            BigDecimal price,
+            int estimatedHours,
+            String note,
+            String status,
+            String createdAt
+    ) {}
+
+    /** Returns the authenticated technician's offers, newest first. */
+    public List<TechnicianOfferDto> getMyOffers() {
+        return request("GET", "/api/offers/my", null, listType(TechnicianOfferDto.class));
     }
 
     // ============================================================
@@ -550,7 +602,11 @@ public class ApiClient {
         return download("/api/admin/verification/documents/" + documentId + "/file");
     }
 
-    public VerificationDocument reviewAdminDocument(long documentId, boolean approve, String reason) {
+    public VerificationDocument reviewAdminDocument(
+            long documentId,
+            boolean approve,
+            String reason
+    ) {
         return request("POST", "/api/admin/verification/documents/" + documentId + "/review",
                 new ReviewBody(approve, reason), VerificationDocument.class);
     }
@@ -631,7 +687,11 @@ public class ApiClient {
         };
     }
 
-    private static void appendJsonString(JsonObject object, String key, StringBuilder output) {
+    private static void appendJsonString(
+            JsonObject object,
+            String key,
+            StringBuilder output
+    ) {
         if (object.has(key) && !object.get(key).isJsonNull()) {
             output.append(object.get(key).getAsString());
         }
@@ -664,6 +724,10 @@ public class ApiClient {
     private static String encode(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
+
+    // ============================================================
+    // Account
+    // ============================================================
 
     public record AccountInfo(String fullName, String email) {}
 

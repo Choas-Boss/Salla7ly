@@ -2,36 +2,29 @@ package sal7ly;
 
 import sal7ly.api.ApiClient;
 import sal7ly.api.JobsApi;
-import sal7ly.api.TokenStore;
 import sal7ly.model.Models.*;
 import sal7ly.ui.Theme;
+import sal7ly.ui.components.FlatButton;
 import sal7ly.ui.components.Footer;
+import sal7ly.ui.components.Logo;
 import sal7ly.ui.components.TopNav;
 import sal7ly.ui.screens.AuthScreen;
 import sal7ly.ui.screens.DashboardScreen;
 import sal7ly.ui.screens.CoverageScreen;
 import sal7ly.ui.screens.DocumentsScreen;
 import sal7ly.ui.screens.EmergencyRequestsScreen;
-import sal7ly.ui.screens.NotificationsScreen;
 import sal7ly.ui.screens.NotVerifiedScreen;
+import sal7ly.ui.screens.OffersScreen;
 import sal7ly.ui.screens.PortfolioScreen;
 import sal7ly.ui.screens.ReviewScreen;
 import sal7ly.ui.screens.VerificationStatusScreen;
-import sal7ly.ui.screens.EarningsScreen;
-import sal7ly.ui.screens.EmergencyQuoteSentScreen;
-import sal7ly.ui.screens.JobsHubScreen;
 import sal7ly.ui.screens.VerificationApprovedScreen;
-import sal7ly.ui.screens.JobDetailsScreen;
-import sal7ly.ui.screens.JobsScreen;
-import sal7ly.ui.screens.OfferDetailsScreen;
-import sal7ly.ui.screens.OffersScreen;
 import sal7ly.ui.screens.ProfileScreen;
 import sal7ly.ui.screens.TypeScreen;
 import sal7ly.ui.screens.JobTrackingScreen;
 import sal7ly.util.ErrorHandler;
 
 import javax.swing.JFrame;
-import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
@@ -54,7 +47,21 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
             "http://localhost:5159"
     );
 
-    private final ApiClient api = new ApiClient(API_BASE_URL);
+    private static ApiClient shared;
+
+    private final ApiClient api = shared != null ? shared : new ApiClient(API_BASE_URL);
+
+    /** Opens the technician app with a session that is already signed in. */
+    static void openSession(ApiClient client, AuthResponse auth) {
+        shared = client;
+        App app = new App();
+        shared = null;
+        app.technicianId = auth.user().id();
+        TopNav.sessionName = auth.user().fullName();
+        app.loadDashboard();
+        app.frame.setLocationRelativeTo(null);
+        app.frame.setVisible(true);
+    }
 
     // JobsApi uses the existing ApiClient instead of creating another HTTP client.
     private final JobsApi jobsApi = new JobsApi(api);
@@ -68,7 +75,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
     private JPanel current;
 
     private String pendingPhone = "";
-    private String accountRole = "Technician";
+    private boolean editProfile;
 
     private long technicianId;
     private List<Long> technicianCategoryIds = List.of();
@@ -77,6 +84,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
     public App() {
 
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        frame.setIconImages(Logo.appIcons());
         frame.setMinimumSize(new Dimension(900, 650));
         frame.setContentPane(cards);
 
@@ -156,6 +164,19 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
                 this::onNavigate
         );
 
+        if (technicianId == 0 && onboarding) {
+            FlatButton backHome = new FlatButton("العودة للرئيسية", FlatButton.Variant.GHOST, Theme.R_CTRL, 13);
+            backHome.setForeground(Theme.NAVY);
+            backHome.setBounds(Theme.px(Theme.WIDTH - 208), Theme.px(88), Theme.px(160), Theme.px(34));
+            backHome.addActionListener(e -> openClientApp());
+            page.add(backHome);
+            page.setComponentZOrder(backHome, 0);
+        }
+
+        showPage(page);
+    }
+
+    private void showPage(JPanel page) {
         if (current != null) {
             cards.remove(current);
         }
@@ -173,9 +194,24 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
         }
     }
 
+    private void openClientApp() {
+        TopNav.clientMode = true;
+        TopNav.sessionName = null;
+        frame.dispose();
+        ClientApp.main(new String[0]);
+    }
+
+    private void openAdminApp() {
+        TopNav.clientMode = false;
+        TopNav.sessionName = null;
+        frame.dispose();
+        AdminApp.main(new String[0]);
+    }
+
     // ---------------- Authentication screens ----------------
 
     private void showLogin() {
+        technicianId = 0;
         TopNav.sessionName = null;
         show(
                 new AuthScreen(
@@ -492,7 +528,12 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
     @Override
     public void goAccountType() {
-        show(new TypeScreen(this), "account", true);
+        showPage(Launcher.buildChooserPanel(
+                this::openClientApp,
+                this::showSignup,
+                this::openAdminApp,
+                this::openClientApp
+        ));
     }
 
     @Override
@@ -511,18 +552,9 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
     public void chooseRole(String role) {
 
         if (!"Technician".equals(role)) {
-
-            sal7ly.ui.components.AppDialog.showMessageDialog(
-                    frame,
-                    "حساب العميل يتم تشغيله من تطبيق العميل.",
-                    "نوع حساب مختلف",
-                    JOptionPane.INFORMATION_MESSAGE
-            );
-
+            openClientApp();
             return;
         }
-
-        accountRole = role;
 
         showSignup();
     }
@@ -662,6 +694,18 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
     // ---------------- ProfileScreen ----------------
 
+    private void performLogout() {
+        api.clearSession();
+        technicianId = 0;
+        technicianCategoryIds = List.of();
+        pendingPhone = "";
+        editProfile = false;
+        TopNav.sessionName = null;
+        TopNav.clientMode = false;
+        State.I.offers.clear();
+        Launcher.showChooser();
+        frame.dispose();
+    }
     private void showProfile() {
 
         new SwingWorker<TechnicianProfile, Void>() {
@@ -723,6 +767,11 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
                         @Override
                         public void showReviews() {
                             showTechnicianReviews();
+                        }
+
+                        @Override
+                        public void logout() {
+                            performLogout();
                         }
                     };
 
@@ -861,7 +910,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
                     TechnicianProfile updated = get();
                     syncState(updated);
 
-               
+
                     showCoverage();
 
                 } catch (Exception ex) {
@@ -999,6 +1048,26 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
                 "ExperienceProof"
         };
 
+        if (index < 0 || index >= types.length) {
+            sal7ly.ui.components.AppDialog.showMessageDialog(
+                    frame,
+                    "نوع المستند المحدد غير صحيح.",
+                    "تعذر رفع المستند",
+                    JOptionPane.WARNING_MESSAGE
+            );
+            return;
+        }
+
+        if (file == null || !file.isFile()) {
+            sal7ly.ui.components.AppDialog.showMessageDialog(
+                    frame,
+                    "اختَر ملفًا صالحًا قبل الرفع.",
+                    "ملف غير صالح",
+                    JOptionPane.WARNING_MESSAGE
+            );
+            return;
+        }
+
         Long categoryId = null;
         if (index == 1) {
             if (technicianCategoryIds != null && technicianCategoryIds.size() == 1) {
@@ -1083,7 +1152,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
         String[] types = {"IdCard", "Certificate", "ExperienceProof"};
         for (int i = 0; i < types.length; i++) {
             for (VerificationDocument doc : documents) {
-                if (types[i].equalsIgnoreCase(doc.docType())) {
+                if (doc != null && types[i].equalsIgnoreCase(doc.docType())) {
                     State.I.docFiles[i] = doc.docType();
                     break;
                 }
@@ -1161,7 +1230,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
             public void nudge() {
                 sal7ly.ui.components.AppDialog.showMessageDialog(
                         frame,
-                        "تم إرسال تذكير لفريق التوثيق بمراجعة حسابك."
+                        "إرسال تذكير مباشر غير متاح حاليًا من خلال الـAPI المتصل بالتطبيق."
                 );
             }
 
@@ -1329,6 +1398,16 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
     private void showJobPartsBundle(JobBundle bundle) {
 
+        if (bundle == null || bundle.job() == null) {
+            sal7ly.ui.components.AppDialog.showMessageDialog(
+                    frame,
+                    "لم يرجع السيرفر بيانات صالحة للطلب.",
+                    "بيانات الطلب غير متاحة",
+                    JOptionPane.WARNING_MESSAGE
+            );
+            return;
+        }
+
         JobDto job = bundle.job();
 
         StringBuilder text = new StringBuilder();
@@ -1435,6 +1514,16 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
     private void onNavigate(String section) {
 
+        if ("home".equals(section) && technicianId == 0) {
+            openClientApp();
+            return;
+        }
+
+        if (technicianId == 0) {
+            showLogin();
+            return;
+        }
+
         switch (section) {
 
             case "incoming", "home" -> loadDashboard();
@@ -1445,7 +1534,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
             case "jobs" -> askForJobId();
 
-            case "offers" -> showUnsupportedOffers();
+            case "offers" -> showOffers();
 
             default -> sal7ly.ui.components.AppDialog.showMessageDialog(
                     frame,
@@ -1456,6 +1545,97 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
         }
     }
 
+    private void showOffers() {
+        new SwingWorker<List<ApiClient.TechnicianOfferDto>, Void>() {
+            @Override
+            protected List<ApiClient.TechnicianOfferDto> doInBackground() {
+                return api.getMyOffers();
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    List<ApiClient.TechnicianOfferDto> items = get();
+                    State.I.offers.clear();
+                    java.util.Map<String, ApiClient.TechnicianOfferDto> byTitle = new java.util.HashMap<>();
+
+                    if (items != null) {
+                        for (ApiClient.TechnicianOfferDto offer : items) {
+                            String title = "\u0637\u0644\u0628 \u0631\u0642\u0645 #" + offer.requestId();
+                            String note = (offer.note() == null || offer.note().isBlank())
+                                    ? ""
+                                    : " \u00b7 \u0645\u0644\u0627\u062d\u0638\u0629: " + offer.note().trim();
+                            String meta = "\u0627\u0644\u0645\u062f\u0629 \u0627\u0644\u0645\u062a\u0648\u0642\u0639\u0629: "
+                                    + offer.estimatedHours()
+                                    + " \u0633\u0627\u0639\u0629"
+                                    + note;
+                            String price = (offer.price() == null ? "0" : offer.price().stripTrailingZeros().toPlainString())
+                                    + " \u062c.\u0645";
+                            String state = offerStatusArabic(offer.status());
+
+                            State.I.offers.add(new State.Offer(title, meta, price, state));
+                            byTitle.put(title, offer);
+                        }
+                    }
+
+                    OffersScreen.Actions actions = new OffersScreen.Actions() {
+                        @Override
+                        public void openOffer(String title) {
+                            ApiClient.TechnicianOfferDto selected = byTitle.get(title);
+                            if (selected == null) {
+                                return;
+                            }
+                            String details = title
+                                    + "\n\u0627\u0644\u0633\u0639\u0631: "
+                                    + (selected.price() == null ? "0" : selected.price().stripTrailingZeros().toPlainString())
+                                    + " \u062c.\u0645"
+                                    + "\n\u0627\u0644\u0645\u062f\u0629 \u0627\u0644\u0645\u062a\u0648\u0642\u0639\u0629: "
+                                    + selected.estimatedHours()
+                                    + " \u0633\u0627\u0639\u0629"
+                                    + "\n\u0627\u0644\u062d\u0627\u0644\u0629: "
+                                    + offerStatusArabic(selected.status())
+                                    + ((selected.note() == null || selected.note().isBlank())
+                                        ? ""
+                                        : "\n\u0645\u0644\u0627\u062d\u0638\u0629: " + selected.note().trim());
+                            sal7ly.ui.components.AppDialog.showMessageDialog(
+                                    frame,
+                                    details,
+                                    "\u062a\u0641\u0627\u0635\u064a\u0644 \u0627\u0644\u0639\u0631\u0636",
+                                    JOptionPane.INFORMATION_MESSAGE
+                            );
+                        }
+
+                        @Override
+                        public void filter(int index) {
+                            // OffersScreen filters State.I.offers internally.
+                        }
+                    };
+
+                    show(new OffersScreen(actions), "offers", false);
+                } catch (Exception ex) {
+                    sal7ly.ui.components.AppDialog.showMessageDialog(
+                            frame,
+                            ErrorHandler.messageOf(ex),
+                            "\u062a\u0639\u0630\u0631 \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u0639\u0631\u0648\u0636",
+                            JOptionPane.ERROR_MESSAGE
+                    );
+                }
+            }
+        }.execute();
+    }
+
+    private static String offerStatusArabic(String status) {
+        if (status == null) {
+            return "\u0645\u0641\u062a\u0648\u062d";
+        }
+        return switch (status) {
+            case "Pending", "0" -> "\u0645\u0641\u062a\u0648\u062d";
+            case "Accepted", "1" -> "\u0645\u0642\u0628\u0648\u0644";
+            case "Rejected", "2" -> "\u0645\u0631\u0641\u0648\u0636";
+            case "Withdrawn", "3" -> "\u0645\u0633\u062d\u0648\u0628";
+            default -> status;
+        };
+    }
     private void showUnsupportedOffers() {
 
         sal7ly.ui.components.AppDialog.showMessageDialog(
@@ -1510,6 +1690,8 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
         SwingUtilities.invokeLater(() -> {
 
             Theme.load();
+            TopNav.clientMode = false;
+            TopNav.sessionName = null;
 
             Dimension screen = Toolkit.getDefaultToolkit().getScreenSize();
 

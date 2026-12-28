@@ -13,4 +13,7 @@ public interface IOfferService
     // sortBy: "price" | "time" | "rating"
     Task<IReadOnlyList<OfferDto>> GetForRequestAsync(
         long requestId, long clientId, string sortBy = "price", CancellationToken ct = default);
+
+    Task<IReadOnlyList<OfferDto>> GetForTechnicianAsync(
+        long technicianId, CancellationToken ct = default);
 }
