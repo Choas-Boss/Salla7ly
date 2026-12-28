@@ -4,7 +4,9 @@ import sal7ly.api.ApiClient;
 import sal7ly.api.JobsApi;
 import sal7ly.model.Models.*;
 import sal7ly.ui.Theme;
+import sal7ly.ui.components.FlatButton;
 import sal7ly.ui.components.Footer;
+import sal7ly.ui.components.Logo;
 import sal7ly.ui.components.TopNav;
 import sal7ly.ui.screens.AuthScreen;
 import sal7ly.ui.screens.DashboardScreen;
@@ -66,6 +68,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
     public App() {
 
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        frame.setIconImages(Logo.appIcons());
         frame.setMinimumSize(new Dimension(900, 650));
         frame.setContentPane(cards);
 
@@ -145,6 +148,19 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
                 this::onNavigate
         );
 
+        if (technicianId == 0 && onboarding) {
+            FlatButton backHome = new FlatButton("العودة للرئيسية", FlatButton.Variant.GHOST, Theme.R_CTRL, 13);
+            backHome.setForeground(Theme.NAVY);
+            backHome.setBounds(Theme.px(Theme.WIDTH - 208), Theme.px(88), Theme.px(160), Theme.px(34));
+            backHome.addActionListener(e -> openClientApp());
+            page.add(backHome);
+            page.setComponentZOrder(backHome, 0);
+        }
+
+        showPage(page);
+    }
+
+    private void showPage(JPanel page) {
         if (current != null) {
             cards.remove(current);
         }
@@ -162,9 +178,24 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
         }
     }
 
+    private void openClientApp() {
+        TopNav.clientMode = true;
+        TopNav.sessionName = null;
+        frame.dispose();
+        ClientApp.main(new String[0]);
+    }
+
+    private void openAdminApp() {
+        TopNav.clientMode = false;
+        TopNav.sessionName = null;
+        frame.dispose();
+        AdminApp.main(new String[0]);
+    }
+
     // ---------------- Authentication screens ----------------
 
     private void showLogin() {
+        technicianId = 0;
         TopNav.sessionName = null;
         show(
                 new AuthScreen(
@@ -481,7 +512,12 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
     @Override
     public void goAccountType() {
-        show(new TypeScreen(this), "account", true);
+        showPage(Launcher.buildChooserPanel(
+                this::openClientApp,
+                this::showSignup,
+                this::openAdminApp,
+                this::openClientApp
+        ));
     }
 
     @Override
@@ -500,14 +536,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
     public void chooseRole(String role) {
 
         if (!"Technician".equals(role)) {
-
-            sal7ly.ui.components.AppDialog.showMessageDialog(
-                    frame,
-                    "حساب العميل يتم تشغيله من تطبيق العميل.",
-                    "نوع حساب مختلف",
-                    JOptionPane.INFORMATION_MESSAGE
-            );
-
+            openClientApp();
             return;
         }
 
@@ -1452,6 +1481,16 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
 
     private void onNavigate(String section) {
 
+        if ("home".equals(section) && technicianId == 0) {
+            openClientApp();
+            return;
+        }
+
+        if (technicianId == 0) {
+            showLogin();
+            return;
+        }
+
         switch (section) {
 
             case "incoming", "home" -> loadDashboard();
@@ -1527,6 +1566,8 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
         SwingUtilities.invokeLater(() -> {
 
             Theme.load();
+            TopNav.clientMode = false;
+            TopNav.sessionName = null;
 
             Dimension screen = Toolkit.getDefaultToolkit().getScreenSize();
 
