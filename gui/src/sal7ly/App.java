@@ -289,10 +289,15 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
         void accept(T value);
     }
 
+    private interface Failure {
+        void accept(Exception ex);
+    }
+
     private <T> void runAuth(
             AuthScreen screen,
             Task<T> task,
-            Success<T> success
+            Success<T> success,
+            Failure failure
     ) {
 
         new SwingWorker<T, Void>() {
@@ -311,11 +316,19 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
                 } catch (Exception ex) {
 
                     screen.setBusy(false);
-                    screen.showError(ErrorHandler.messageOf(ex));
+                    failure.accept(ex);
                 }
             }
 
         }.execute();
+    }
+
+    private <T> void runAuth(
+            AuthScreen screen,
+            Task<T> task,
+            Success<T> success
+    ) {
+        runAuth(screen, task, success, ex -> screen.showError(ErrorHandler.messageOf(ex)));
     }
 
     // ---------------- AuthScreen.Actions ----------------
@@ -330,7 +343,8 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
         runAuth(
                 from,
                 () -> api.login(phone, password),
-                auth -> acceptTechnicianSession(from, auth)
+                auth -> acceptTechnicianSession(from, auth),
+                ex -> from.showError(ErrorHandler.loginMessageOf(ex))
         );
     }
 

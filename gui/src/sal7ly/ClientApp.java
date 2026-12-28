@@ -709,7 +709,11 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
         void accept(T value);
     }
 
-    private <T> void run(AuthScreen screen, Task<T> task, Ok<T> onSuccess) {
+    private interface Fail {
+        void accept(Exception ex);
+    }
+
+    private <T> void run(AuthScreen screen, Task<T> task, Ok<T> onSuccess, Fail onFail) {
         new SwingWorker<T, Void>() {
             @Override
             protected T doInBackground() throws Exception {
@@ -722,10 +726,14 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
                     onSuccess.accept(get());
                 } catch (Exception ex) {
                     screen.setBusy(false);
-                    screen.showError(ErrorHandler.messageOf(ex));
+                    onFail.accept(ex);
                 }
             }
         }.execute();
+    }
+
+    private <T> void run(AuthScreen screen, Task<T> task, Ok<T> onSuccess) {
+        run(screen, task, onSuccess, ex -> screen.showError(ErrorHandler.messageOf(ex)));
     }
 
     // ============================================================
@@ -734,7 +742,8 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
 
     @Override
     public void login(AuthScreen from, String phone, String password) {
-        run(from, () -> api.login(phone, password), this::onLoggedIn);
+        run(from, () -> api.login(phone, password), this::onLoggedIn,
+                ex -> from.showError(ErrorHandler.loginMessageOf(ex)));
     }
 
     @Override

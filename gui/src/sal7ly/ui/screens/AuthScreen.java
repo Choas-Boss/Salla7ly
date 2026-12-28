@@ -209,8 +209,9 @@ public class AuthScreen extends JPanel {
                     showError("اكتب بريدًا إلكترونيًا صحيحًا أو اترك الحقل فارغًا");
                     return;
                 }
-                if (Validators.isEmpty(pass)) {
-                    showError("اكتب كلمة المرور");
+                String passError = Validators.passwordError(pass);
+                if (passError != null) {
+                    showError(passError);
                     return;
                 }
 
@@ -250,6 +251,11 @@ public class AuthScreen extends JPanel {
                 }
                 if (Validators.isEmpty(pass)) {
                     showError("اكتب كلمة المرور الجديدة");
+                    return;
+                }
+                String passError = Validators.passwordError(pass);
+                if (passError != null) {
+                    showError(passError);
                     return;
                 }
                 setBusy(true);
