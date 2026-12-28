@@ -21,6 +21,27 @@ public class JobService(AppDbContext context) : IJobService
     public Task<JobDto> CompleteAsync(long requestId, long userId) =>
         ChangeStatusAsync(requestId, userId, RequestStatus.InProgress, RequestStatus.Completed);
 
+    public async Task<JobDto> ConfirmCompleteAsync(long requestId, long clientId)
+    {
+        var request = await LoadAsync(requestId);
+        if (request.ClientId != clientId) throw new NotFoundException("Job not found.");
+        if (request.Status == RequestStatus.Completed) return await BuildDtoAsync(request);
+        if (request.Status != RequestStatus.Accepted && request.Status != RequestStatus.InProgress)
+            throw new BusinessRuleException($"Cannot confirm completion when status is {request.Status}.");
+
+        var now = DateTimeOffset.UtcNow;
+        context.RequestStatusHistories.Add(new RequestStatusHistory {
+            RequestId = request.Id, FromStatus = request.Status, ToStatus = RequestStatus.Completed,
+            ChangedByUserId = clientId, ChangedAt = now
+        });
+        request.Status = RequestStatus.Completed;
+        request.UpdatedAt = now;
+        try { await context.SaveChangesAsync(); }
+        catch (DbUpdateConcurrencyException) {
+            throw new ConflictException("The request was modified by someone else. Please refresh and try again.");
+        }
+        return await BuildDtoAsync(request);
+    }
     public async Task<AssignedJobAddressDto> GetAssignedJobAddressAsync(
     long requestId,
     long technicianId)
