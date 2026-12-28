@@ -70,11 +70,11 @@ public class ProfileScreen extends JPanel {
         categoryIds.setText(profile == null ? "" : join(profile.categoryIds()));
         cityIds.setText(profile == null ? "" : join(profile.cityIds()));
 
-        add(label("الاسم", Theme.medium(14), Theme.MUTED, 1080, 278, 35, 24, JLabel.RIGHT));
-        addField(name, 325, 278, 740, 34);
+        add(label("الاسم", Theme.medium(14), Theme.MUTED, 1015, 278, 100, 24, JLabel.RIGHT));
+        addField(name, 325, 278, 675, 34);
 
-        add(label("النبذة", Theme.medium(14), Theme.MUTED, 1080, 324, 35, 24, JLabel.RIGHT));
-        addField(bio, 325, 324, 740, 34);
+        add(label("النبذة", Theme.medium(14), Theme.MUTED, 1015, 324, 100, 24, JLabel.RIGHT));
+        addField(bio, 325, 324, 675, 34);
 
                 add(label("سنوات الخبرة", Theme.medium(14), Theme.MUTED, 985, 370, 130, 24, JLabel.RIGHT));
         addField(yearsExperience, 725, 370, 245, 34);

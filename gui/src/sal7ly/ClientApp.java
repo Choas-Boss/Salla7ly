@@ -93,6 +93,8 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
     }
 
     private void render() {
+        sal7ly.ui.components.TopNav.sessionName = TokenStore.get() == null || currentUser == null ? null
+                : accountName != null ? accountName : currentUser.user().fullName();
         if (onLanding) {
             renderLanding();
             return;
@@ -179,7 +181,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
         @Override public void joinAsTechnician() { chooseRole("Technician"); }
         @Override public void emergency() {
             if (TokenStore.get() == null) goLogin();
-            else openEmergencyRequest();
+            else openEmergencySafety();
         }
         @Override public void browseStore() { later("متجر قطع الغيار", "لا يوجد Store API في Swagger الحالي"); }
         @Override public void browseCategories() { openNewRequest(); }
@@ -292,7 +294,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
                     }
                     List<CategoryDto> cats = catalogCategories;
                     show(() -> new sal7ly.ui.screens.EmergencyRequestScreen(cats, lookup.services(),
-                            ClientApp.this::sendEmergency), "emergency");
+                            ClientApp.this::sendEmergency, ClientApp.this::openEmergencySafety), "emergency");
                 } catch (NumberFormatException ex) {
                     sal7ly.ui.components.AppDialog.showMessageDialog(frame, "اكتب Latitude وLongitude كأرقام صحيحة.");
                 } catch (Exception ex) {
@@ -317,7 +319,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
                 try {
                     long id = get().id();
                     show(() -> new sal7ly.ui.screens.EmergencySentScreen(id, ClientApp.this::loadRequests,
-                            ClientApp.this::goLanding), "emergency");
+                            ClientApp.this::showHome), "emergency");
                 } catch (Exception ex) {
                     sal7ly.ui.components.AppDialog.showMessageDialog(frame, ErrorHandler.messageOf(ex),
                             "\u0641\u0634\u0644 \u0627\u0644\u0625\u0631\u0633\u0627\u0644", JOptionPane.ERROR_MESSAGE);
@@ -668,6 +670,17 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
         }.execute();
     }
 
+    private void openEmergencySafety() {
+        show(() -> new sal7ly.ui.screens.EmergencySafetyScreen(this::openEmergencyRequest), "emergency");
+    }
+
+    private void showHome() {
+        show(() -> new sal7ly.ui.screens.ClientHomeScreen(
+                () -> api.getClientRequests(1, 100),
+                r -> requestActions.trackRequest(toRequestDto(r)),
+                this::openNewRequest, this::loadRequests), "home");
+    }
+
     private void loadRequests() {
         show(RequestsScreen::loading, "orders");
         new SwingWorker<List<RequestDto>, Void>() {
@@ -790,7 +803,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
 
     private void onNavigate(String key) {
         if ("home".equals(key)) {
-            goLanding();
+            if (TokenStore.get() != null) showHome(); else goLanding();
             return;
         }
 
@@ -799,7 +812,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
         }
 
         if ("emergency".equals(key)) {
-            openEmergencyRequest();
+            openEmergencySafety();
         } else if ("orders".equals(key)) {
             loadRequests();
         } else if ("account".equals(key)) {

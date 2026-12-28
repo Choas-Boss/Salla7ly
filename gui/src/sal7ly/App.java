@@ -173,6 +173,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
     // ---------------- Authentication screens ----------------
 
     private void showLogin() {
+        TopNav.sessionName = null;
         show(
                 new AuthScreen(
                         AuthScreen.Mode.LOGIN,
@@ -318,6 +319,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
         }
 
         technicianId = auth.user().id();
+        TopNav.sessionName = auth.user().fullName();
 
         loadDashboard();
     }
@@ -861,11 +863,7 @@ public class App implements AuthScreen.Actions, TypeScreen.Actions {
                     sal7ly.State.I.bio = safe(bio);
                     sal7ly.State.I.emergencyOptIn = acceptsEmergencies;
 
-                    sal7ly.ui.components.AppDialog.showMessageDialog(
-                            frame,
-                            "تم حفظ الملف الشخصي والتغطية."
-                    );
-
+               
                     showCoverage();
 
                 } catch (Exception ex) {
