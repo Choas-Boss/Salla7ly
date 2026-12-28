@@ -4,6 +4,7 @@ import sal7ly.model.Models.CategoryDto;
 import sal7ly.model.Models.EmergencyServiceDto;
 import sal7ly.ui.Theme;
 import sal7ly.ui.components.FlatButton;
+import sal7ly.ui.components.Pill;
 import sal7ly.ui.components.RoundPanel;
 
 import javax.swing.*;
@@ -11,7 +12,6 @@ import java.awt.*;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** Client emergency form. Numbers are design pixels of the 1440x1024 frame. */
 public class EmergencyRequestScreen extends JPanel {
 
     public record Form(long categoryId, int hazard, String description, String street, String building) {}
@@ -21,14 +21,27 @@ public class EmergencyRequestScreen extends JPanel {
             "\u062e\u0637\u0631 \u0643\u0647\u0631\u0628\u0627\u0626\u064a", "\u062a\u0633\u0631\u064a\u0628 \u0645\u064a\u0627\u0647"};
 
     public EmergencyRequestScreen(List<CategoryDto> categories, List<EmergencyServiceDto> services,
-                                  Consumer<Form> send) {
+                                  Consumer<Form> send, Runnable back) {
         setLayout(null);
         setOpaque(false);
 
-        text(this, "\u0637\u0644\u0628 \u0637\u0648\u0627\u0631\u0626", Theme.bold(28), Theme.EMERGENCY, 300, 100, 840, 40);
-        RoundPanel card = new RoundPanel(Theme.SURFACE, Theme.LINE, 12);
-        place(this, card, 300, 155, 840, 540);
+        RoundPanel head = new RoundPanel(Theme.SURFACE, Theme.LINE, 12);
+        Place.at(this, head, 300, 110, 840, 90);
+        Place.text(head, "\u0637\u0644\u0628 \u0637\u0648\u0627\u0631\u0626", Theme.bold(26), Theme.INK, JLabel.RIGHT, 300, 18, 515, 40);
+        Place.at(head, new Pill("\u0637\u0648\u0627\u0631\u0626", Theme.EMERGENCY, Color.WHITE, 13f, 12f, true), 25, 24, 78, 28);
+        JPanel bar = new JPanel();
+        bar.setBackground(Theme.EMERGENCY);
+        Place.at(head, bar, 25, 70, 790, 5);
 
+        RoundPanel notice = new RoundPanel(Theme.EMERGENCY_BG, Theme.EMERGENCY, 12);
+        Place.at(this, notice, 300, 218, 840, 85);
+        Place.text(notice, "\u0623\u0642\u0631\u0628 \u0641\u0646\u064a \u0645\u062a\u0627\u062d \u062f\u0644\u0648\u0642\u062a\u064a",
+                Theme.bold(18), Theme.EMERGENCY, JLabel.RIGHT, 25, 14, 790, 28);
+        Place.text(notice, "\u062d\u062f\u062f \u0627\u0644\u0642\u0633\u0645 \u0648\u0627\u0644\u0645\u0643\u0627\u0646\u060c \u0648\u0637\u0644\u0628\u0643 \u0647\u064a\u0638\u0647\u0631 \u0644\u0644\u0641\u0646\u064a\u064a\u0646 \u0627\u0644\u0645\u062a\u0627\u062d\u064a\u0646",
+                Theme.regular(14), Theme.INK, JLabel.RIGHT, 25, 46, 790, 24);
+
+        RoundPanel card = new RoundPanel(Theme.SURFACE, Theme.LINE, 12);
+        Place.at(this, card, 300, 320, 840, 440);
         JComboBox<String> category = new JComboBox<>();
         for (CategoryDto c : categories) {
             category.addItem(c.nameAr() == null || c.nameAr().isBlank() ? c.nameEn() : c.nameAr());
@@ -41,19 +54,23 @@ public class EmergencyRequestScreen extends JPanel {
         JTextField building = field();
 
         label(card, "\u0627\u0644\u0642\u0633\u0645", 425, 20, 390);
-        place(card, category, 425, 48, 390, 40);
+        Place.at(card, category, 425, 48, 390, 40);
         label(card, "\u0646\u0648\u0639 \u0627\u0644\u062e\u0637\u0631", 25, 20, 390);
-        place(card, hazard, 25, 48, 390, 40);
-        label(card, "\u0648\u0635\u0641 \u0627\u0644\u062d\u0627\u0644\u0629", 25, 110, 790);
-        place(card, description, 25, 138, 790, 40);
-        label(card, "\u0627\u0644\u0634\u0627\u0631\u0639", 25, 200, 790);
-        place(card, street, 25, 228, 790, 40);
-        label(card, "\u0631\u0642\u0645 \u0627\u0644\u0639\u0645\u0627\u0631\u0629", 25, 290, 790);
-        place(card, building, 25, 318, 790, 40);
+        Place.at(card, hazard, 25, 48, 390, 40);
+        label(card, "\u0648\u0635\u0641 \u0627\u0644\u062d\u0627\u0644\u0629", 25, 120, 790);
+        Place.at(card, description, 25, 148, 790, 44);
+        label(card, "\u0627\u0644\u0634\u0627\u0631\u0639", 25, 225, 790);
+        Place.at(card, street, 25, 253, 790, 44);
+        label(card, "\u0631\u0642\u0645 \u0627\u0644\u0639\u0645\u0627\u0631\u0629", 25, 330, 790);
+        Place.at(card, building, 25, 358, 790, 44);
 
-        JButton submit = new FlatButton("\u0627\u0628\u0639\u062a \u0637\u0644\u0628 \u0627\u0644\u0637\u0648\u0627\u0631\u0626",
+        JButton submit = new FlatButton("\u0627\u0646\u0634\u0631 \u0637\u0644\u0628 \u0627\u0644\u0637\u0648\u0627\u0631\u0626",
                 FlatButton.Variant.DANGER, Theme.R_CTRL, 16);
-        place(card, submit, 25, 465, 790, 50);
+        Place.at(this, submit, 300, 780, 200, 50);
+        JButton cancel = new FlatButton("\u0631\u062c\u0648\u0639", FlatButton.Variant.SECONDARY, Theme.R_CTRL, 15);
+        cancel.addActionListener(e -> back.run());
+        Place.at(this, cancel, 1040, 780, 100, 50);
+
         submit.addActionListener(e -> {
             int index = category.getSelectedIndex();
             if (index < 0 || description.getText().isBlank() || street.getText().isBlank()
@@ -80,19 +97,6 @@ public class EmergencyRequestScreen extends JPanel {
     }
 
     private static void label(JComponent parent, String value, int x, int y, int w) {
-        text(parent, value, Theme.medium(14), Theme.INK, x, y, w, 24);
-    }
-
-    private static void text(JComponent parent, String value, Font font, Color color,
-                             int x, int y, int w, int h) {
-        JLabel l = new JLabel(value, JLabel.RIGHT);
-        l.setFont(font);
-        l.setForeground(color);
-        place(parent, l, x, y, w, h);
-    }
-
-    private static void place(JComponent parent, JComponent child, int x, int y, int w, int h) {
-        child.setBounds(Theme.px(x), Theme.px(y), Theme.px(w), Theme.px(h));
-        parent.add(child);
+        Place.text(parent, value, Theme.medium(14), Theme.INK, JLabel.RIGHT, x, y, w, 24);
     }
 }
