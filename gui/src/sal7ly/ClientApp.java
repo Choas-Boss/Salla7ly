@@ -866,6 +866,7 @@ public class ClientApp implements AuthScreen.Actions, TypeScreen.Actions {
                 if (choice == JOptionPane.YES_OPTION) {
                     api.clearSession();
                     pendingPhone = "";
+                    sal7ly.ui.components.TopNav.sessionName = null;
                     goLanding();
                 }
             }), "account");

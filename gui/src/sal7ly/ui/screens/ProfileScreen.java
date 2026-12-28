@@ -20,6 +20,7 @@ import java.awt.Insets;
 import java.awt.RenderingHints;
 import java.util.ArrayList;
 import java.util.List;
+import sal7ly.ui.components.AppDialog;
 
 /**
  * Technician profile editor backed by GET/PUT /api/technician/profile
@@ -252,7 +253,7 @@ public class ProfileScreen extends JPanel {
 
     private void confirmLogout(Actions actions) {
 
-        int choice = JOptionPane.showConfirmDialog(
+        int choice = AppDialog.showConfirmDialog(
                 this,
                 "هل أنت متأكد أنك تريد تسجيل الخروج؟",
                 "تسجيل الخروج",
