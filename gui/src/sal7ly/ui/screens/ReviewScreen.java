@@ -64,7 +64,6 @@ public class ReviewScreen extends JPanel {
                                 ? "مفتوح لطلبات الطوارئ"
                                 : "مقفول"
                 },
-                {"البطاقة الشخصية", State.I.cardMask},
                 {"المستندات", State.I.docsLine()},
                 {
                         "الشهادات",
@@ -80,10 +79,10 @@ public class ReviewScreen extends JPanel {
         setLayout(null);
         setOpaque(false);
 
-        StepCard step = new StepCard(
+              StepCard step = new StepCard(
                 "راجع بياناتك قبل الإرسال",
-                6,
-                6
+                5,
+                5
         );
 
         step.setBounds(
