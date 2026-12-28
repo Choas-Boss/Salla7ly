@@ -5,6 +5,7 @@ using FixItForMe.Contracts.Enums;
 using FixItForMe.DataAccess.Entities;
 using FixItForMe.DataAccess.Repositories;
 using Microsoft.EntityFrameworkCore;
+using FixItForMe.Business.Interfaces;
 
 public class AdminService(ICurrentUser me, IGenericRepository<User> users, IGenericRepository<VerificationDocument> docs, IGenericRepository<TechnicianProfile> profiles, IFileStorageService storage, ITokenService tokens, ITechnicianService technicians, IUnitOfWork uow) : IAdminService
 {

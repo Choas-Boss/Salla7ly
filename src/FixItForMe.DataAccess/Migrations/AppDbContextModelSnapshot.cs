@@ -16,8 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-
-    public override string LastMigrationId => "20261222055833_AddReviewIsHidden";
+    public override string LastMigrationId => "20261228072043_AddGeographicCoverage";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -75,6 +74,12 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<bool>("IsActive")
                     .HasColumnType("bit");
+
+                b.Property<double?>("Latitude")
+                    .HasColumnType("float");
+
+                b.Property<double?>("Longitude")
+                    .HasColumnType("float");
 
                 b.Property<string>("NameAr")
                     .IsRequired()
@@ -608,6 +613,15 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Bio")
                     .HasColumnType("nvarchar(max)");
+
+                b.Property<double?>("CoverageLatitude")
+                    .HasColumnType("float");
+
+                b.Property<double?>("CoverageLongitude")
+                    .HasColumnType("float");
+
+                b.Property<int?>("CoverageRadiusKm")
+                    .HasColumnType("int");
 
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("datetimeoffset");
